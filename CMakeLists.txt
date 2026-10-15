@@ -3,4 +3,7 @@ project(fih)
 
 set(CMAKE_CXX_STANDARD 26)
 
-add_executable(fih main.cpp)
+add_executable(fih main.cpp
+        Game.cpp
+        Game.h
+        Game.cpp)

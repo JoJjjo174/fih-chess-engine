@@ -1,0 +1,37 @@
+//
+// Created by jonathan on 10/15/26.
+//
+
+#ifndef FIH_ZEST_H
+#define FIH_ZEST_H
+#include <cstdint>
+#include <string>
+
+
+class Game {
+private:
+    uint64_t white;
+    uint64_t black;
+    uint64_t pawns;
+    uint64_t bishops;
+    uint64_t knights;
+    uint64_t rooks;
+    uint64_t queens;
+    uint64_t kings;
+
+public:
+    Game(
+        uint64_t white = 0xffff,
+        uint64_t black = 0xffff000000000000,
+        uint64_t pawns = 0xff00000000ff00,
+        uint64_t bishops = 0x2400000000000024,
+        uint64_t knights = 0x4200000000000042,
+        uint64_t rooks = 0x8100000000000081,
+        uint64_t queens = 0x1000000000000010,
+        uint64_t kings = 0x800000000000008
+    );
+    static Game parse_fen(std::string fen);
+};
+
+
+#endif //FIH_ZEST_H
