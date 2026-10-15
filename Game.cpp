@@ -9,7 +9,7 @@
 #include <sstream>
 #include <vector>
 
-Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uint64_t knights, uint64_t rooks, uint64_t queens, uint64_t kings) {
+Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uint64_t knights, uint64_t rooks, uint64_t queens, uint64_t kings, bool turn, uint8_t castling, int en_passant, uint hmoves_capture_pawn, uint turn_number) {
     this->white = white;
     this->black = black;
     this->pawns = pawns;
@@ -18,6 +18,11 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     this->rooks = rooks;
     this->queens = queens;
     this->kings = kings;
+    this->turn = turn;
+    this->castling = castling;
+    this->en_passant = en_passant;
+    this->hmoves_capture_pawn = hmoves_capture_pawn;
+    this->turn_number = turn_number;
 }
 
 Game Game::parse_fen(std::string fen) {
@@ -108,6 +113,57 @@ Game Game::parse_fen(std::string fen) {
         }
     }
 
-    Game game(white, black, pawns, bishops, rooks, queens, kings);
+    // -------------- Turn --------------
+    bool turn = parts[1][0] == 'w';
+
+    // -------------- Castling --------------
+    std::string castling_string = parts[2];
+
+    uint8_t castling = 0;
+    for (int i = 0; i < castling_string.size(); i++) {
+        switch (castling_string[i]) {
+            case 'K':
+                castling |= (uint8_t)1 << 3;
+                break;
+
+            case 'Q':
+                castling |= (uint8_t)1 << 2;
+                break;
+
+            case 'k':
+                castling |= (uint8_t)1 << 1;
+                break;
+
+            case 'q':
+                castling |= (uint8_t)1;
+                break;
+
+            case '-':
+                break;
+
+            default:
+                return NULL;
+        }
+    }
+
+    // -------------- en passant --------------
+    std::string en_passant_string = parts[3];
+
+    int en_passant = -1;
+    if (en_passant_string[0] != '-') {
+        int file = en_passant_string[0] - 97;
+        int rank = en_passant_string[1] - 49;
+        en_passant = rank*8 + file;
+    }
+
+    // -------------- half moves since capture or pawn move --------------
+    std::string half_moves_string = parts[4];
+    uint hmoves_capture_pawn = std::stoi(half_moves_string);
+
+    // -------------- turn number --------------
+    std::string turn_number_string = parts[5];
+    uint turn_number = std::stoi(turn_number_string);
+
+    Game game(white, black, pawns, bishops, knights, rooks, queens, kings, turn, castling, en_passant, hmoves_capture_pawn, turn_number);
     return game;
 }
