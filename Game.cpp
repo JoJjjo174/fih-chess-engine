@@ -25,6 +25,10 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     this->turn_number = turn_number;
 }
 
+uint64_t Game::get_blockers() {
+    return turn ? white : black;
+}
+
 Game Game::parse_fen(std::string fen) {
     std::vector<std::string> parts; // Vektor ist wie eine Liste
     std::istringstream iss(fen);    // Klasse zum processen von Strings

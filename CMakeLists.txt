@@ -6,4 +6,8 @@ set(CMAKE_CXX_STANDARD 26)
 add_executable(fih main.cpp
         Game.cpp
         Game.h
-        Game.cpp)
+        Game.cpp
+        Move.cpp
+        Move.h
+        MoveGenerator.cpp
+        MoveGenerator.h)

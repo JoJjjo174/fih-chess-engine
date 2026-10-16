@@ -1,8 +1,16 @@
 #include <iostream>
 #include "Game.h"
+#include "MoveGenerator.h"
 
 int main() {
 
-    Game game = Game::parse_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    MoveGenerator move_generator;
+    Game game;
+
+    std::vector<Move> moves = move_generator.generate_moves(game);
+
+    for (Move move : moves) {
+        std::cout << move.to_uci() << std::endl;
+    }
 
 }

@@ -41,6 +41,7 @@ public:
         uint turn_number = 0
     );
     static Game parse_fen(std::string fen);
+    uint64_t get_blockers();
 };
 
 
