@@ -21,8 +21,8 @@ private:
     bool turn;
     uint8_t castling;
     int en_passant;
-    uint hmoves_capture_pawn;
-    uint turn_number;
+    uint16_t hmoves_capture_pawn;
+    uint16_t turn_number;
 
 public:
     Game(
@@ -37,8 +37,8 @@ public:
         bool turn = true,
         uint8_t castling = 0b1111,
         int en_passant = -1,
-        uint hmoves_capture_pawn = 0,
-        uint turn_number = 0
+        uint16_t hmoves_capture_pawn = 0,
+        uint16_t turn_number = 0
     );
     static Game parse_fen(std::string fen);
     uint64_t get_blockers();

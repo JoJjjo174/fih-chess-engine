@@ -8,6 +8,7 @@
 
 MoveGenerator::MoveGenerator() {
     precompute_king_moves();
+    precompute_knight_moves();
 }
 
 uint8_t MoveGenerator::vertical_change(uint8_t from, int8_t amount) {
@@ -46,18 +47,44 @@ void MoveGenerator::precompute_king_moves() {
     }
 }
 
+void MoveGenerator::precompute_knight_moves() {
+    for (uint8_t square = 0; square < 64; square++) {
+        uint64_t move_mask = 0;
+
+        for (int8_t horizontal = -2; horizontal <= 2; horizontal++) {
+            for (int8_t vertical = -2; vertical <= 2; vertical++) {
+                if (abs(horizontal) + abs(vertical) != 3) {
+                    continue;
+                }
+
+                uint8_t bit_location = horizontal_change(vertical_change(square, vertical), horizontal);
+                if (bit_location < 64) {
+                    move_mask |= (uint64_t)1 << bit_location;
+                }
+            }
+        }
+
+        knight_moves[square] = move_mask;
+    }
+}
+
 uint64_t MoveGenerator::get_king_moves(uint8_t square, uint64_t blockers) {
     return king_moves[square] & ~blockers;
+}
+
+uint64_t MoveGenerator::get_knight_moves(uint8_t square, uint64_t blockers) {
+    return knight_moves[square] & ~blockers;
 }
 
 std::vector<Move> MoveGenerator::generate_moves(Game game) {
     std::vector<Move> moves;
 
-    uint64_t king_moves_bitboard = get_king_moves(22, game.get_blockers());
+    uint64_t knight_moves_bitboard = get_knight_moves(27, game.get_blockers());
+
 
     for (int to_square = 0; to_square < 64; to_square++) {
-        if (king_moves_bitboard & ((uint64_t)1 << to_square)) {
-            Move move(1, to_square);
+        if (knight_moves_bitboard & ((uint64_t)1 << to_square)) {
+            Move move(27, to_square);
             moves.push_back(move);
         }
     }

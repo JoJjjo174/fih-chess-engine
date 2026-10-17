@@ -9,7 +9,7 @@
 #include <sstream>
 #include <vector>
 
-Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uint64_t knights, uint64_t rooks, uint64_t queens, uint64_t kings, bool turn, uint8_t castling, int en_passant, uint hmoves_capture_pawn, uint turn_number) {
+Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uint64_t knights, uint64_t rooks, uint64_t queens, uint64_t kings, bool turn, uint8_t castling, int en_passant, uint16_t hmoves_capture_pawn, uint16_t turn_number) {
     this->white = white;
     this->black = black;
     this->pawns = pawns;
@@ -162,11 +162,11 @@ Game Game::parse_fen(std::string fen) {
 
     // -------------- half moves since capture or pawn move --------------
     std::string half_moves_string = parts[4];
-    uint hmoves_capture_pawn = std::stoi(half_moves_string);
+    uint16_t hmoves_capture_pawn = std::stoi(half_moves_string);
 
     // -------------- turn number --------------
     std::string turn_number_string = parts[5];
-    uint turn_number = std::stoi(turn_number_string);
+    uint16_t turn_number = std::stoi(turn_number_string);
 
     Game game(white, black, pawns, bishops, knights, rooks, queens, kings, turn, castling, en_passant, hmoves_capture_pawn, turn_number);
     return game;
