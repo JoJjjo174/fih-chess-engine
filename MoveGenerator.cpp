@@ -9,6 +9,7 @@
 MoveGenerator::MoveGenerator() {
     precompute_king_moves();
     precompute_knight_moves();
+    precompute_pawn_captures();
 }
 
 uint8_t MoveGenerator::vertical_change(uint8_t from, int8_t amount) {
@@ -68,6 +69,29 @@ void MoveGenerator::precompute_knight_moves() {
     }
 }
 
+void MoveGenerator::precompute_pawn_captures() {
+    int8_t colour_multipliers[2] = {-1, 1};
+
+    for (uint8_t square = 0; square < 64; square++) {
+        for (int8_t colour_multiplier : colour_multipliers) {
+            uint64_t capture_mask = 0;
+
+            for (int8_t direction : colour_multipliers) {
+                uint8_t bit_location = horizontal_change(vertical_change(square, colour_multiplier), direction);
+                if (bit_location < 64) {
+                    capture_mask |= (uint64_t)1 << bit_location;
+                }
+            }
+
+            if (colour_multiplier == 1) {
+                white_pawn_captures[square] = capture_mask;
+            } else {
+                black_pawn_captures[square] = capture_mask;
+            }
+        }
+    }
+}
+
 uint64_t MoveGenerator::get_king_moves(uint8_t square, uint64_t blockers) {
     return king_moves[square] & ~blockers;
 }
@@ -76,15 +100,47 @@ uint64_t MoveGenerator::get_knight_moves(uint8_t square, uint64_t blockers) {
     return knight_moves[square] & ~blockers;
 }
 
+uint64_t MoveGenerator::get_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passsant) {
+    uint64_t square_location = (uint64_t)1 << square;
+
+    uint64_t first_push = colour ?
+        square_location << 8 :
+        square_location >> 8;
+
+    uint64_t all_pieces = own_pieces | opponent_pieces;
+
+    first_push &= ~all_pieces;
+
+    uint64_t second_push = colour ?
+        first_push << 8 :
+        first_push >> 8;
+
+    uint64_t second_push_rank = colour ?
+        (uint64_t)255 << (3*8) :
+        (uint64_t)255 << (4*8);
+
+    uint64_t movement = first_push | (second_push & second_push_rank);
+
+    uint64_t capture_mask = colour ?
+        white_pawn_captures[square] :
+        black_pawn_captures[square];
+
+    if (en_passsant != -1) {
+        opponent_pieces |= (uint64_t)1 << en_passsant;
+    }
+
+    return movement | (capture_mask & opponent_pieces);
+}
+
 std::vector<Move> MoveGenerator::generate_moves(Game game) {
     std::vector<Move> moves;
 
-    uint64_t knight_moves_bitboard = get_knight_moves(27, game.get_blockers());
+    uint64_t moves_bitboard = get_pawn_moves(12, game.white, game.black, true, -1);
 
 
     for (int to_square = 0; to_square < 64; to_square++) {
-        if (knight_moves_bitboard & ((uint64_t)1 << to_square)) {
-            Move move(27, to_square);
+        if (moves_bitboard & ((uint64_t)1 << to_square)) {
+            Move move(12, to_square);
             moves.push_back(move);
         }
     }

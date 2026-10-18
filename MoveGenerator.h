@@ -14,12 +14,16 @@ class MoveGenerator {
 private:
     uint64_t king_moves[64];
     uint64_t knight_moves[64];
+    uint64_t white_pawn_captures[64];
+    uint64_t black_pawn_captures[64];
 
     void precompute_king_moves();
     void precompute_knight_moves();
+    void precompute_pawn_captures();
 
     uint64_t get_king_moves(uint8_t square, uint64_t blockers);
     uint64_t get_knight_moves(uint8_t square, uint64_t blockers);
+    uint64_t get_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passant);
 
     uint8_t vertical_change(uint8_t from, int8_t amount);
     uint8_t horizontal_change(uint8_t from, int8_t amount);

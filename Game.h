@@ -9,21 +9,6 @@
 
 
 class Game {
-private:
-    uint64_t white;
-    uint64_t black;
-    uint64_t pawns;
-    uint64_t bishops;
-    uint64_t knights;
-    uint64_t rooks;
-    uint64_t queens;
-    uint64_t kings;
-    bool turn;
-    uint8_t castling;
-    int en_passant;
-    uint16_t hmoves_capture_pawn;
-    uint16_t turn_number;
-
 public:
     Game(
         uint64_t white = 0xffff,
@@ -41,7 +26,19 @@ public:
         uint16_t turn_number = 0
     );
     static Game parse_fen(std::string fen);
-    uint64_t get_blockers();
+    uint64_t white;
+    uint64_t black;
+    uint64_t pawns;
+    uint64_t bishops;
+    uint64_t knights;
+    uint64_t rooks;
+    uint64_t queens;
+    uint64_t kings;
+    bool turn;
+    uint8_t castling;
+    int en_passant;
+    uint16_t hmoves_capture_pawn;
+    uint16_t turn_number;
 };
 
 
