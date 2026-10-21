@@ -10,6 +10,12 @@ MoveGenerator::MoveGenerator() {
     precompute_king_moves();
     precompute_knight_moves();
     precompute_pawn_captures();
+
+    for (uint64_t mask : generate_all_rook_blockers(72061992352890880)) {
+        std::cout << mask << std::endl;
+    }
+
+    std::cout << std::endl;
 }
 
 uint8_t MoveGenerator::vertical_change(uint8_t from, int8_t amount) {
@@ -90,6 +96,30 @@ void MoveGenerator::precompute_pawn_captures() {
             }
         }
     }
+}
+
+std::vector<uint64_t> MoveGenerator::generate_all_rook_blockers(uint64_t mask) {
+    std::vector<int> indices;
+
+    for (int i = 0; i < 64; i++) {
+        if (mask & ((uint64_t)1 << i)) {
+            indices.push_back(i);
+        }
+    }
+
+    int combinations = (uint64_t)1 << indices.size(); // Wie 2^indices.size()
+    std::vector<uint64_t> blocker_bitboards;
+
+    for (int pattern = 0; pattern < combinations; pattern++) {
+        uint64_t blocker_bitboard = 0;
+        for (int blocker_bit_index = 0; blocker_bit_index < indices.size(); blocker_bit_index++) {
+            uint64_t bit = (pattern >> blocker_bit_index) & 1;
+            blocker_bitboard |= bit << indices[blocker_bit_index];
+        }
+        blocker_bitboards.push_back(blocker_bitboard);
+    }
+
+    return blocker_bitboards;
 }
 
 uint64_t MoveGenerator::get_king_moves(uint8_t square, uint64_t blockers) {

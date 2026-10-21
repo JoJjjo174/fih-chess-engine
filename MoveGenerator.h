@@ -21,6 +21,8 @@ private:
     void precompute_knight_moves();
     void precompute_pawn_captures();
 
+    std::vector<uint64_t> generate_all_rook_blockers(uint64_t mask);
+
     uint64_t get_king_moves(uint8_t square, uint64_t blockers);
     uint64_t get_knight_moves(uint8_t square, uint64_t blockers);
     uint64_t get_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passant);
