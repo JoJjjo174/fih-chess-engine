@@ -11,11 +11,7 @@ MoveGenerator::MoveGenerator() {
     precompute_knight_moves();
     precompute_pawn_captures();
 
-    for (uint64_t mask : generate_all_rook_blockers(72061992352890880)) {
-        std::cout << mask << std::endl;
-    }
-
-    std::cout << std::endl;
+    std::cout << get_rook_mask(34) << std::endl;
 }
 
 uint8_t MoveGenerator::vertical_change(uint8_t from, int8_t amount) {
@@ -122,15 +118,36 @@ std::vector<uint64_t> MoveGenerator::generate_all_rook_blockers(uint64_t mask) {
     return blocker_bitboards;
 }
 
-uint64_t MoveGenerator::get_king_moves(uint8_t square, uint64_t blockers) {
+uint64_t MoveGenerator::get_rook_mask(uint8_t square) {
+    uint8_t rank = square / 8;
+    uint8_t file = square % 8;
+
+    uint64_t mask = 0;
+
+    for (int i = 1; i < 7; i++) {
+        uint8_t to_square_rank = 8*i+file;
+        uint8_t to_square_file = 8*rank+i;
+
+        if (to_square_rank != square) {
+            mask |= (uint64_t)1 << to_square_rank;
+        }
+        if (to_square_file != square) {
+            mask |= (uint64_t)1 << to_square_file;
+        }
+    }
+
+    return mask;
+}
+
+uint64_t MoveGenerator::get_king_moves(uint8_t square, uint64_t blockers) const {
     return king_moves[square] & ~blockers;
 }
 
-uint64_t MoveGenerator::get_knight_moves(uint8_t square, uint64_t blockers) {
+uint64_t MoveGenerator::get_knight_moves(uint8_t square, uint64_t blockers) const {
     return knight_moves[square] & ~blockers;
 }
 
-uint64_t MoveGenerator::get_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passsant) {
+uint64_t MoveGenerator::get_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passsant) const {
     uint64_t square_location = (uint64_t)1 << square;
 
     uint64_t first_push = colour ?
@@ -162,7 +179,7 @@ uint64_t MoveGenerator::get_pawn_moves(uint8_t square, uint64_t own_pieces, uint
     return movement | (capture_mask & opponent_pieces);
 }
 
-std::vector<Move> MoveGenerator::generate_moves(Game game) {
+std::vector<Move> MoveGenerator::generate_moves(Game game) const {
     std::vector<Move> moves;
 
     uint64_t moves_bitboard = get_pawn_moves(12, game.white, game.black, true, -1);
