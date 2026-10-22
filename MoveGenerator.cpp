@@ -5,13 +5,15 @@
 #include "MoveGenerator.h"
 
 #include <iostream>
+#include <random>
 
 MoveGenerator::MoveGenerator() {
     precompute_king_moves();
     precompute_knight_moves();
     precompute_pawn_captures();
 
-    std::cout << get_rook_mask(34) << std::endl;
+    std::cout << calculate_magic(17, true).bitboard << std::endl;
+
 }
 
 uint8_t MoveGenerator::vertical_change(uint8_t from, int8_t amount) {
@@ -118,25 +120,101 @@ std::vector<uint64_t> MoveGenerator::generate_all_rook_blockers(uint64_t mask) {
     return blocker_bitboards;
 }
 
-uint64_t MoveGenerator::get_rook_mask(uint8_t square) {
-    uint8_t rank = square / 8;
-    uint8_t file = square % 8;
+void MoveGenerator::precompute_rook_blocker_masks() {
+    for (int square = 0; square < 64; square++) {
+        uint8_t rank = square / 8;
+        uint8_t file = square % 8;
 
-    uint64_t mask = 0;
+        uint64_t mask = 0;
 
-    for (int i = 1; i < 7; i++) {
-        uint8_t to_square_rank = 8*i+file;
-        uint8_t to_square_file = 8*rank+i;
+        for (int i = 1; i < 7; i++) {
+            uint8_t to_square_rank = 8*i+file;
+            uint8_t to_square_file = 8*rank+i;
 
-        if (to_square_rank != square) {
-            mask |= (uint64_t)1 << to_square_rank;
+            if (to_square_rank != square) {
+                mask |= (uint64_t)1 << to_square_rank;
+            }
+            if (to_square_file != square) {
+                mask |= (uint64_t)1 << to_square_file;
+            }
         }
-        if (to_square_file != square) {
-            mask |= (uint64_t)1 << to_square_file;
+
+        rook_blocker_masks[square] = mask;
+    }
+}
+
+uint64_t MoveGenerator::calculate_rook_moves_slow(uint8_t square, uint64_t blockers) {
+    uint64_t moves = 0;
+
+    for (bool axis : {true, false}) {
+        for (int8_t direction : {-1, 1}) {
+
+            uint8_t to_square = square;
+            while (true) {
+                if (((uint64_t)1 << to_square) & blockers) {
+                    break;
+                }
+
+                to_square = axis ?
+                    horizontal_change(to_square, direction) :
+                    vertical_change(to_square, direction);
+
+                if (to_square > 63) {
+                    break;
+                }
+                moves |= (uint64_t)1 << to_square;
+            }
         }
     }
 
-    return mask;
+    return moves;
+}
+
+magic_bitboard MoveGenerator::calculate_magic(int square, bool is_rook) {
+    uint64_t mask = is_rook ?
+        rook_blocker_masks[square] :
+        0;
+
+    std::vector<uint64_t> occupancies = generate_all_rook_blockers(mask);
+    uint64_t legal_moves[occupancies.size()];
+    for (int i = 0; i < occupancies.size(); i++) {
+        legal_moves[i] = is_rook ?
+            calculate_rook_moves_slow(square, occupancies[i]) :
+            0;
+    }
+
+    std::random_device rd;
+    std::mt19937_64 gen(rd());
+    std::uniform_int_distribution<uint64_t> distrib;
+
+    uint8_t relevant_bits = std::popcount(mask);
+    while (true) {
+        uint64_t random_try = distrib(gen) & distrib(gen) & distrib(gen);
+        uint64_t move_table[1<<relevant_bits];
+        for (int i = 0; i < (1<<relevant_bits); i++) {
+            move_table[i] = ~(uint64_t)0;
+        }
+
+        bool success = true;
+        for (int j = 0; j < occupancies.size(); j++) {
+            uint key = (occupancies[j] * random_try) >> (64-relevant_bits);
+
+            if ((move_table[key]!=~(uint64_t)0) && (move_table[key] != legal_moves[j])) {
+                success = false;
+                break;
+            }
+
+            move_table[key] = legal_moves[j];
+        }
+
+        if (success) {
+            return magic_bitboard(random_try, relevant_bits);
+        }
+    }
+}
+
+void MoveGenerator::precompute_rook_moves() {
+
 }
 
 uint64_t MoveGenerator::get_king_moves(uint8_t square, uint64_t blockers) const {
@@ -177,6 +255,16 @@ uint64_t MoveGenerator::get_pawn_moves(uint8_t square, uint64_t own_pieces, uint
     }
 
     return movement | (capture_mask & opponent_pieces);
+}
+
+uint64_t MoveGenerator::get_rook_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
+    uint64_t relevant_blockers = (own_pieces | opponent_pieces) & rook_blocker_masks[square];
+
+    magic_bitboard magic_bb = rook_magic_bitboards[square];
+    uint64_t key = (relevant_blockers * magic_bb.bitboard) >> (64 - magic_bb.relevant_bits);
+    uint64_t moves = 0;
+
+    return moves & ~own_pieces;
 }
 
 std::vector<Move> MoveGenerator::generate_moves(Game game) const {
