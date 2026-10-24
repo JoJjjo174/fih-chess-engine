@@ -12,8 +12,11 @@ MoveGenerator::MoveGenerator() {
     precompute_knight_moves();
     precompute_pawn_captures();
 
-    std::cout << calculate_magic(17, true).bitboard << std::endl;
+    precompute_rook_blocker_masks();
+    precompute_bishop_blocker_masks();
 
+    std::cout << calculate_bishop_moves_slow(18, 35184405643264) << std::endl;
+    std::cout << calculate_magic(17, true).bitboard << std::endl;
 }
 
 uint8_t MoveGenerator::vertical_change(uint8_t from, int8_t amount) {
@@ -96,7 +99,7 @@ void MoveGenerator::precompute_pawn_captures() {
     }
 }
 
-std::vector<uint64_t> MoveGenerator::generate_all_rook_blockers(uint64_t mask) {
+std::vector<uint64_t> MoveGenerator::generate_all_occupancies(uint64_t mask) {
     std::vector<int> indices;
 
     for (int i = 0; i < 64; i++) {
@@ -126,7 +129,6 @@ void MoveGenerator::precompute_rook_blocker_masks() {
         uint8_t file = square % 8;
 
         uint64_t mask = 0;
-
         for (int i = 1; i < 7; i++) {
             uint8_t to_square_rank = 8*i+file;
             uint8_t to_square_file = 8*rank+i;
@@ -140,6 +142,33 @@ void MoveGenerator::precompute_rook_blocker_masks() {
         }
 
         rook_blocker_masks[square] = mask;
+    }
+}
+
+void MoveGenerator::precompute_bishop_blocker_masks() {
+    for (int square = 0; square < 64; square++) {
+
+        uint64_t mask = 0;
+        for (int add = 1; add <= 6; add++) {
+            for (int y_axis : {-1, 1}) {
+                for (int x_axis : {-1, 1}) {
+
+                    uint8_t to_square = horizontal_change(vertical_change(square, add*y_axis), add*x_axis);
+                    if (to_square < 64) {
+
+                        uint8_t rank = to_square / 8;
+                        uint8_t file = to_square % 8;
+
+                        if ((rank >= 1 && rank <=6) && (file >= 1 && file <=6)) {
+                            mask |= (uint64_t)1 << to_square;
+                        }
+                    }
+
+                }
+            }
+        }
+
+        bishop_blockers_masks[square] = mask;
     }
 }
 
@@ -170,17 +199,40 @@ uint64_t MoveGenerator::calculate_rook_moves_slow(uint8_t square, uint64_t block
     return moves;
 }
 
+uint64_t MoveGenerator::calculate_bishop_moves_slow(uint8_t square, uint64_t blockers) {
+    uint64_t moves = 0;
+
+    for (int y_axis : {-1, 1}) {
+        for (int x_axis : {-1, 1}) {
+            for (int add = 1; add <= 6; add++) {
+
+                uint8_t to_square = horizontal_change(vertical_change(square, add*y_axis), add*x_axis);
+                if (to_square > 63) {
+                    break;
+                }
+
+                moves |= (uint64_t)1 << to_square;
+                if (((uint64_t)1 << to_square) & blockers) {
+                    break;
+                }
+            }
+        }
+    }
+
+    return moves;
+}
+
 magic_bitboard MoveGenerator::calculate_magic(int square, bool is_rook) {
     uint64_t mask = is_rook ?
         rook_blocker_masks[square] :
-        0;
+        bishop_blockers_masks[square];
 
-    std::vector<uint64_t> occupancies = generate_all_rook_blockers(mask);
+    std::vector<uint64_t> occupancies = generate_all_occupancies(mask);
     uint64_t legal_moves[occupancies.size()];
     for (int i = 0; i < occupancies.size(); i++) {
         legal_moves[i] = is_rook ?
             calculate_rook_moves_slow(square, occupancies[i]) :
-            0;
+            calculate_bishop_moves_slow(square, occupancies[i]);
     }
 
     std::random_device rd;
@@ -197,7 +249,7 @@ magic_bitboard MoveGenerator::calculate_magic(int square, bool is_rook) {
 
         bool success = true;
         for (int j = 0; j < occupancies.size(); j++) {
-            uint key = (occupancies[j] * random_try) >> (64-relevant_bits);
+            uint64_t key = (occupancies[j] * random_try) >> (64-relevant_bits);
 
             if ((move_table[key]!=~(uint64_t)0) && (move_table[key] != legal_moves[j])) {
                 success = false;

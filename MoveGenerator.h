@@ -18,16 +18,20 @@ private:
     uint64_t white_pawn_captures[64];
     uint64_t black_pawn_captures[64];
     uint64_t rook_blocker_masks[64];
+    uint64_t bishop_blockers_masks[64];
     magic_bitboard rook_magic_bitboards[64];
+    magic_bitboard bishop_magic_bitboards[64];
 
     void precompute_king_moves();
     void precompute_knight_moves();
     void precompute_pawn_captures();
     void precompute_rook_blocker_masks();
+    void precompute_bishop_blocker_masks();
     void precompute_rook_moves();
 
-    std::vector<uint64_t> generate_all_rook_blockers(uint64_t mask);
+    std::vector<uint64_t> generate_all_occupancies(uint64_t mask);
     uint64_t calculate_rook_moves_slow(uint8_t square, uint64_t blockers);
+    uint64_t calculate_bishop_moves_slow(uint8_t square, uint64_t blockers);
     magic_bitboard calculate_magic(int square, bool is_rook);
 
     uint64_t get_king_moves(uint8_t square, uint64_t blockers) const;
