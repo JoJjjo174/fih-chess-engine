@@ -11,12 +11,10 @@ MoveGenerator::MoveGenerator() {
     precompute_king_moves();
     precompute_knight_moves();
     precompute_pawn_captures();
-
     precompute_rook_blocker_masks();
     precompute_bishop_blocker_masks();
-
-    std::cout << calculate_bishop_moves_slow(18, 35184405643264) << std::endl;
-    std::cout << calculate_magic(17, true).bitboard << std::endl;
+    precompute_rook_moves();
+    precompute_bishop_moves();
 }
 
 uint8_t MoveGenerator::vertical_change(uint8_t from, int8_t amount) {
@@ -222,7 +220,7 @@ uint64_t MoveGenerator::calculate_bishop_moves_slow(uint8_t square, uint64_t blo
     return moves;
 }
 
-magic_bitboard MoveGenerator::calculate_magic(int square, bool is_rook) {
+magic_bitboard MoveGenerator::calculate_magic(int square, bool is_rook, int offset) {
     uint64_t mask = is_rook ?
         rook_blocker_masks[square] :
         bishop_blockers_masks[square];
@@ -260,13 +258,47 @@ magic_bitboard MoveGenerator::calculate_magic(int square, bool is_rook) {
         }
 
         if (success) {
-            return magic_bitboard(random_try, relevant_bits);
+            return magic_bitboard(random_try, relevant_bits, offset);
         }
     }
 }
 
 void MoveGenerator::precompute_rook_moves() {
+    int offset = 0;
+    for (int square = 0; square < 64; square++) {
 
+        magic_bitboard magic = calculate_magic(square, true, offset);
+        uint64_t blockers_mask = rook_blocker_masks[square];
+
+        for (uint64_t occupancy : generate_all_occupancies(blockers_mask)) {
+            uint64_t move_index = ((occupancy * magic.bitboard) >> (64-magic.relevant_bits)) + magic.offset;
+            uint64_t move = calculate_rook_moves_slow(square, occupancy);
+            rook_moves[move_index] = move;
+        }
+
+        rook_magic_bitboards[square] = magic;
+        int size = 1 << std::popcount(blockers_mask);
+        offset += size;
+    }
+}
+
+void MoveGenerator::precompute_bishop_moves() {
+    int offset = 0;
+    for (int square = 0; square < 64; square++) {
+
+        magic_bitboard magic = calculate_magic(square, false, offset);
+        uint64_t blockers_mask = bishop_blockers_masks[square];
+
+        for (uint64_t occupancy : generate_all_occupancies(blockers_mask)) {
+            uint64_t move_index = ((occupancy * magic.bitboard) >> (64-magic.relevant_bits)) + magic.offset;
+            uint64_t move = calculate_bishop_moves_slow(square, occupancy);
+            bishop_moves[move_index] = move;
+        }
+
+        bishop_magic_bitboards[square] = magic;
+        int size = 1 << std::popcount(blockers_mask);
+        offset += size;
+    }
 }
 
 uint64_t MoveGenerator::get_king_moves(uint8_t square, uint64_t blockers) const {
@@ -312,22 +344,37 @@ uint64_t MoveGenerator::get_pawn_moves(uint8_t square, uint64_t own_pieces, uint
 uint64_t MoveGenerator::get_rook_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
     uint64_t relevant_blockers = (own_pieces | opponent_pieces) & rook_blocker_masks[square];
 
-    magic_bitboard magic_bb = rook_magic_bitboards[square];
-    uint64_t key = (relevant_blockers * magic_bb.bitboard) >> (64 - magic_bb.relevant_bits);
-    uint64_t moves = 0;
+    magic_bitboard magic = rook_magic_bitboards[square];
+    uint64_t key = ((relevant_blockers * magic.bitboard) >> (64 - magic.relevant_bits)) + magic.offset;
+    uint64_t moves = rook_moves[key];
 
     return moves & ~own_pieces;
+}
+
+uint64_t MoveGenerator::get_bishop_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
+    uint64_t relevant_blockers = (own_pieces | opponent_pieces) & bishop_blockers_masks[square];
+
+    magic_bitboard magic = bishop_magic_bitboards[square];
+    uint64_t key = ((relevant_blockers * magic.bitboard) >> (64 - magic.relevant_bits)) + magic.offset;
+    uint64_t moves = bishop_moves[key];
+
+    return moves & ~own_pieces;
+}
+
+uint64_t MoveGenerator::get_queen_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
+    return get_rook_moves(square, own_pieces, opponent_pieces) | get_bishop_moves(square, own_pieces, opponent_pieces);
 }
 
 std::vector<Move> MoveGenerator::generate_moves(Game game) const {
     std::vector<Move> moves;
 
-    uint64_t moves_bitboard = get_pawn_moves(12, game.white, game.black, true, -1);
+    uint64_t moves_bitboard = get_queen_moves(9, 4096, 598152176541696);
 
+    std::cout << moves_bitboard << std::endl;
 
     for (int to_square = 0; to_square < 64; to_square++) {
         if (moves_bitboard & ((uint64_t)1 << to_square)) {
-            Move move(12, to_square);
+            Move move(9, to_square);
             moves.push_back(move);
         }
     }

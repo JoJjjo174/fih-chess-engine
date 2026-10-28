@@ -11,4 +11,5 @@
 struct magic_bitboard {
     uint64_t bitboard;
     uint8_t relevant_bits;
+    int offset;
 };
