@@ -368,15 +368,44 @@ uint64_t MoveGenerator::get_queen_moves(uint8_t square, uint64_t own_pieces, uin
 std::vector<Move> MoveGenerator::generate_moves(Game game) const {
     std::vector<Move> moves;
 
-    uint64_t moves_bitboard = get_queen_moves(9, 4096, 598152176541696);
+    for (uint8_t square = 0; square < 64; square++) {
+        uint64_t square_mask = (uint64_t)1 << square;
+        uint64_t own_pieces = game.turn ?
+            game.white : game.black;
 
-    std::cout << moves_bitboard << std::endl;
+        uint64_t opponent_pieces = game.turn ?
+            game.black : game.white;
 
-    for (int to_square = 0; to_square < 64; to_square++) {
-        if (moves_bitboard & ((uint64_t)1 << to_square)) {
-            Move move(9, to_square);
-            moves.push_back(move);
+        uint64_t move_bitboard = 0;
+
+        if (game.pawns & own_pieces & square_mask) {
+            move_bitboard = get_pawn_moves(square, own_pieces, opponent_pieces, game.turn, game.en_passant);
         }
+        else if (game.rooks & own_pieces & square_mask) {
+            move_bitboard = get_rook_moves(square, own_pieces, opponent_pieces);
+        }
+        else if (game.knights & own_pieces & square_mask) {
+            move_bitboard = get_knight_moves(square, own_pieces);
+        }
+        else if (game.bishops & own_pieces & square_mask) {
+            move_bitboard = get_bishop_moves(square, own_pieces, opponent_pieces);
+        }
+        else if (game.queens & own_pieces & square_mask) {
+            move_bitboard = get_queen_moves(square, own_pieces, opponent_pieces);
+        }
+        else if (game.kings & own_pieces & square_mask) {
+            move_bitboard = get_king_moves(square, own_pieces);
+        }
+
+        for (uint8_t to_square = 0; to_square < 64; to_square++) {
+            uint64_t to_square_mask = (uint64_t)1 << to_square;
+            if (to_square_mask & move_bitboard) {
+                Move move(square, to_square, -1);
+                moves.push_back(move);
+            }
+        }
+
     }
+
     return moves;
 }
