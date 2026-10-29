@@ -377,9 +377,10 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
             game.black : game.white;
 
         uint64_t move_bitboard = 0;
-
+        bool pawn_move = false;
         if (game.pawns & own_pieces & square_mask) {
             move_bitboard = get_pawn_moves(square, own_pieces, opponent_pieces, game.turn, game.en_passant);
+            pawn_move = true;
         }
         else if (game.rooks & own_pieces & square_mask) {
             move_bitboard = get_rook_moves(square, own_pieces, opponent_pieces);
@@ -400,6 +401,25 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
         for (uint8_t to_square = 0; to_square < 64; to_square++) {
             uint64_t to_square_mask = (uint64_t)1 << to_square;
             if (to_square_mask & move_bitboard) {
+
+                if (!pawn_move) {
+                    Move move(square, to_square, -1);
+                    moves.push_back(move);
+                    continue;
+                }
+
+                uint64_t promotion_rank = game.turn ?
+                    (uint64_t)255 << (7*8) :
+                    (uint64_t)255 << (0*8);
+
+                if (to_square_mask & promotion_rank) {
+                    for (int8_t promotion_piece = 0; promotion_piece < 4; promotion_piece++) {
+                        Move move(square, to_square, promotion_piece);
+                        moves.push_back(move);
+                    }
+                    continue;
+                }
+
                 Move move(square, to_square, -1);
                 moves.push_back(move);
             }

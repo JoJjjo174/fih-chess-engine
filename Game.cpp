@@ -74,7 +74,7 @@ Game Game::parse_fen(std::string fen) {
             char piece_char = rank[char_i];
 
             if (piece_char >= 49 && piece_char <= 56) {
-                file_i += piece_char;
+                file_i += piece_char - '0';
                 continue;
             }
 
