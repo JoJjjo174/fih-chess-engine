@@ -47,6 +47,8 @@ private:
     uint8_t vertical_change(uint8_t from, int8_t amount);
     uint8_t horizontal_change(uint8_t from, int8_t amount);
 
+    bool is_attacked(Game game, uint8_t square, bool attacker_colour) const;
+
 public:
     MoveGenerator();
     std::vector<Move> generate_moves(Game game) const;

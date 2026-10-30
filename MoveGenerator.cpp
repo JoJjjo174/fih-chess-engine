@@ -32,6 +32,44 @@ uint8_t MoveGenerator::horizontal_change(uint8_t from, int8_t amount) {
     return new_square;
 }
 
+bool MoveGenerator::is_attacked(Game game, uint8_t square, bool attacker_colour) const {
+    uint64_t colour_bitboard = attacker_colour ?
+        game.white : game.black;
+
+    if (knight_moves[square] & (colour_bitboard & game.knights)) {
+        return true;
+    }
+
+    if (king_moves[square] & (colour_bitboard & game.kings)) {
+        return true;
+    }
+
+    uint64_t pawn_locations = attacker_colour ?
+        black_pawn_captures[square] : white_pawn_captures[square];
+    if (pawn_locations & (colour_bitboard & game.pawns)) {
+        return true;
+    }
+
+
+    uint64_t relevant_blockers_rooks = (game.white | game.black) & rook_blocker_masks[square];
+    magic_bitboard rook_magic = rook_magic_bitboards[square];
+    uint64_t rook_key = ((relevant_blockers_rooks * rook_magic.bitboard) >> (64 - rook_magic.relevant_bits)) + rook_magic.offset;
+    uint64_t rook_locations = rook_moves[rook_key];
+    if (rook_locations & (colour_bitboard & (game.rooks | game.queens))) {
+        return true;
+    }
+
+    uint64_t relevant_blockers_bishops = (game.white | game.black) & bishop_blockers_masks[square];
+    magic_bitboard bishop_magic = bishop_magic_bitboards[square];
+    uint64_t bishop_key = ((relevant_blockers_bishops * bishop_magic.bitboard) >> (64 - bishop_magic.relevant_bits)) + bishop_magic.offset;
+    uint64_t bishop_locations = bishop_moves[bishop_key];
+    if (bishop_locations & (colour_bitboard & (game.bishops | game.queens))) {
+        return true;
+    }
+
+    return false;
+}
+
 void MoveGenerator::precompute_king_moves() {
     for (uint8_t square = 0; square < 64; square++) {
         uint64_t move_mask = 0;
@@ -378,6 +416,7 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
         uint64_t move_bitboard = 0;
         bool pawn_move = false;
+        bool king_move = false;
         if (game.pawns & own_pieces & square_mask) {
             move_bitboard = get_pawn_moves(square, own_pieces, opponent_pieces, game.turn, game.en_passant);
             pawn_move = true;
@@ -396,32 +435,40 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
         }
         else if (game.kings & own_pieces & square_mask) {
             move_bitboard = get_king_moves(square, own_pieces);
+            king_move = true;
         }
 
         for (uint8_t to_square = 0; to_square < 64; to_square++) {
             uint64_t to_square_mask = (uint64_t)1 << to_square;
             if (to_square_mask & move_bitboard) {
-
-                if (!pawn_move) {
-                    Move move(square, to_square, -1);
-                    moves.push_back(move);
-                    continue;
-                }
-
-                uint64_t promotion_rank = game.turn ?
+                if (pawn_move) {
+                    uint64_t promotion_rank = game.turn ?
                     (uint64_t)255 << (7*8) :
                     (uint64_t)255 << (0*8);
 
-                if (to_square_mask & promotion_rank) {
-                    for (int8_t promotion_piece = 0; promotion_piece < 4; promotion_piece++) {
-                        Move move(square, to_square, promotion_piece);
-                        moves.push_back(move);
+                    if (to_square_mask & promotion_rank) {
+                        for (int8_t promotion_piece = 0; promotion_piece < 4; promotion_piece++) {
+                            Move move(square, to_square, promotion_piece);
+                            moves.push_back(move);
+                        }
+                        continue;
                     }
-                    continue;
+
+                    Move move(square, to_square, -1);
+                    moves.push_back(move);
                 }
 
-                Move move(square, to_square, -1);
-                moves.push_back(move);
+                else if (king_move) {
+                    if (!is_attacked(game, to_square, !game.turn)) {
+                        Move move(square, to_square, -1);
+                        moves.push_back(move);
+                    }
+                }
+
+                else {
+                    Move move(square, to_square, -1);
+                    moves.push_back(move);
+                }
             }
         }
 
