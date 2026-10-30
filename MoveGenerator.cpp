@@ -359,13 +359,27 @@ uint64_t MoveGenerator::get_king_moves(uint8_t square, Game game) const {
         uint64_t all_pieces = game.white | game.black;
 
         if (queenside_castle_right && ((queenside_mask & all_pieces) == 0)) {
-            uint64_t queenside_castle_bit = game.turn ? 4 : 288230376151711744;
-            move_mask |= queenside_castle_bit;
+            uint64_t queenside_castle_pass_square_index = game.turn ? 3 : 59;
+            if (is_attacked(game, queenside_castle_pass_square_index, !game.turn)) {
+                move_mask &= ~((uint64_t)1 << queenside_castle_pass_square_index);
+            }
+
+            else {
+                uint64_t queenside_castle_square = game.turn ? 4 : 288230376151711744;
+                move_mask |= queenside_castle_square;
+            }
         }
 
         if (kingside_castle_right && ((kingside_mask & all_pieces) == 0)) {
-            uint64_t kingside_castle_bit = game.turn ? 64 : 4611686018427387904;
-            move_mask |= kingside_castle_bit;
+            uint64_t kingside_castle_pass_square_index = game.turn ? 5 : 61;
+            if (is_attacked(game, kingside_castle_pass_square_index, !game.turn)) {
+                move_mask &= ~((uint64_t)1 << kingside_castle_pass_square_index);
+            }
+
+            else {
+                uint64_t kingside_castle_square = game.turn ? 64 : 4611686018427387904;
+                move_mask |= kingside_castle_square;
+            }
         }
     }
 

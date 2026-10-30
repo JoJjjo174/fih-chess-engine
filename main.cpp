@@ -5,7 +5,7 @@
 int main() {
 
     MoveGenerator move_generator;
-    Game game = Game::parse_fen("8/8/8/8/8/8/8/R1b1K2R w KQ - 1 1");
+    Game game = Game::parse_fen("8/8/8/8/6b1/8/8/R3K2R w KQ - 0 1");
 
     std::vector<Move> moves = move_generator.generate_moves(game);
 
