@@ -339,8 +339,37 @@ void MoveGenerator::precompute_bishop_moves() {
     }
 }
 
-uint64_t MoveGenerator::get_king_moves(uint8_t square, uint64_t blockers) const {
-    return king_moves[square] & ~blockers;
+uint64_t MoveGenerator::get_king_moves(uint8_t square, Game game) const {
+    uint64_t blockers = game.turn ?
+        game.white : game.black;
+
+    uint64_t move_mask = king_moves[square];
+
+    uint8_t castling_bit_offset = game.turn ? 2 : 0;
+    bool queenside_castle_right = game.castling & (1 << castling_bit_offset);
+    bool kingside_castle_right = game.castling & (1 << (1+castling_bit_offset));
+
+    if (kingside_castle_right || queenside_castle_right) {
+        uint64_t queenside_mask = 14;
+        uint64_t kingside_mask = 96;
+        if (!game.turn) {
+            queenside_mask = queenside_mask << 56;
+            kingside_mask = kingside_mask << 56;
+        }
+        uint64_t all_pieces = game.white | game.black;
+
+        if (queenside_castle_right && ((queenside_mask & all_pieces) == 0)) {
+            uint64_t queenside_castle_bit = game.turn ? 4 : 288230376151711744;
+            move_mask |= queenside_castle_bit;
+        }
+
+        if (kingside_castle_right && ((kingside_mask & all_pieces) == 0)) {
+            uint64_t kingside_castle_bit = game.turn ? 64 : 4611686018427387904;
+            move_mask |= kingside_castle_bit;
+        }
+    }
+
+    return move_mask & ~blockers;
 }
 
 uint64_t MoveGenerator::get_knight_moves(uint8_t square, uint64_t blockers) const {
@@ -434,7 +463,7 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
             move_bitboard = get_queen_moves(square, own_pieces, opponent_pieces);
         }
         else if (game.kings & own_pieces & square_mask) {
-            move_bitboard = get_king_moves(square, own_pieces);
+            move_bitboard = get_king_moves(square, game);
             king_move = true;
         }
 

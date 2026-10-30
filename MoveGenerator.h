@@ -37,7 +37,7 @@ private:
     uint64_t calculate_bishop_moves_slow(uint8_t square, uint64_t blockers);
     magic_bitboard calculate_magic(int square, bool is_rook, int offset);
 
-    uint64_t get_king_moves(uint8_t square, uint64_t blockers) const;
+    uint64_t get_king_moves(uint8_t square, Game game) const;
     uint64_t get_knight_moves(uint8_t square, uint64_t blockers) const;
     uint64_t get_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passant) const;
     uint64_t get_rook_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const;
