@@ -514,6 +514,13 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
                 piece_moves &= piece_moves-1;
             }
 
+            if (piece == KING) {
+                uint64_t king_attackers = get_attackers(game, from_square, !game.turn);
+                if (king_attackers > 1) {
+                    return moves;
+                }
+            }
+
             piece_bitboard &= piece_bitboard-1;
         }
     }
