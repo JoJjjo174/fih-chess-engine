@@ -25,6 +25,24 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     this->turn_number = turn_number;
 }
 
+uint64_t Game::get_piece_bitboard(Piece piece) const {
+    switch (piece) {
+        case PAWN:
+            return pawns;
+        case KNIGHT:
+            return knights;
+        case BISHOP:
+            return bishops;
+        case ROOK:
+            return rooks;
+        case QUEEN:
+            return queens;
+        case KING:
+            return kings;
+    }
+    return 0;
+}
+
 void Game::apply_move(const Move move) {
     uint64_t from_mask = (uint64_t)1 << move.from;
     uint64_t to_mask = (uint64_t)1 << move.to;

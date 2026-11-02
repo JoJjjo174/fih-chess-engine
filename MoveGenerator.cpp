@@ -32,42 +32,33 @@ uint8_t MoveGenerator::horizontal_change(uint8_t from, int8_t amount) {
     return new_square;
 }
 
-bool MoveGenerator::is_attacked(Game game, uint8_t square, bool attacker_colour) const {
+uint64_t MoveGenerator::get_attackers(Game game, uint8_t square, bool attacker_colour) const {
     uint64_t colour_bitboard = attacker_colour ?
         game.white : game.black;
 
-    if (knight_moves[square] & (colour_bitboard & game.knights)) {
-        return true;
-    }
+    uint64_t attacker_bitboard = 0;
 
-    if (king_moves[square] & (colour_bitboard & game.kings)) {
-        return true;
-    }
+    attacker_bitboard |= knight_moves[square] & (colour_bitboard & game.knights);
+    attacker_bitboard |= king_moves[square] & (colour_bitboard & game.kings);
 
     uint64_t pawn_locations = attacker_colour ?
         black_pawn_captures[square] : white_pawn_captures[square];
-    if (pawn_locations & (colour_bitboard & game.pawns)) {
-        return true;
-    }
+    attacker_bitboard |= pawn_locations & (colour_bitboard & game.pawns);
 
 
     uint64_t relevant_blockers_rooks = (game.white | game.black) & rook_blocker_masks[square];
     magic_bitboard rook_magic = rook_magic_bitboards[square];
     uint64_t rook_key = ((relevant_blockers_rooks * rook_magic.bitboard) >> (64 - rook_magic.relevant_bits)) + rook_magic.offset;
     uint64_t rook_locations = rook_moves[rook_key];
-    if (rook_locations & (colour_bitboard & (game.rooks | game.queens))) {
-        return true;
-    }
+    attacker_bitboard |= rook_locations & (colour_bitboard & (game.rooks | game.queens));
 
     uint64_t relevant_blockers_bishops = (game.white | game.black) & bishop_blockers_masks[square];
     magic_bitboard bishop_magic = bishop_magic_bitboards[square];
     uint64_t bishop_key = ((relevant_blockers_bishops * bishop_magic.bitboard) >> (64 - bishop_magic.relevant_bits)) + bishop_magic.offset;
     uint64_t bishop_locations = bishop_moves[bishop_key];
-    if (bishop_locations & (colour_bitboard & (game.bishops | game.queens))) {
-        return true;
-    }
+    attacker_bitboard |= bishop_locations & (colour_bitboard & (game.bishops | game.queens));
 
-    return false;
+    return attacker_bitboard;
 }
 
 void MoveGenerator::precompute_king_moves() {
@@ -339,7 +330,7 @@ void MoveGenerator::precompute_bishop_moves() {
     }
 }
 
-uint64_t MoveGenerator::get_king_moves(uint8_t square, Game game) const {
+uint64_t MoveGenerator::get_pseudo_legal_king_moves(uint8_t square, Game game) const {
     uint64_t blockers = game.turn ?
         game.white : game.black;
 
@@ -347,7 +338,7 @@ uint64_t MoveGenerator::get_king_moves(uint8_t square, Game game) const {
 
     uint8_t castling_bit_offset = game.turn ? 2 : 0;
     bool queenside_castle_right = game.castling & (1 << castling_bit_offset);
-    bool kingside_castle_right = game.castling & (1 << (1+castling_bit_offset));
+    bool kingside_castle_right = game.castling & (1 << (castling_bit_offset+1));
 
     if (kingside_castle_right || queenside_castle_right) {
         uint64_t queenside_mask = 14;
@@ -360,7 +351,7 @@ uint64_t MoveGenerator::get_king_moves(uint8_t square, Game game) const {
 
         if (queenside_castle_right && ((queenside_mask & all_pieces) == 0)) {
             uint64_t queenside_castle_pass_square_index = game.turn ? 3 : 59;
-            if (is_attacked(game, queenside_castle_pass_square_index, !game.turn)) {
+            if (get_attackers(game, queenside_castle_pass_square_index, !game.turn)) {
                 move_mask &= ~((uint64_t)1 << queenside_castle_pass_square_index);
             }
 
@@ -372,7 +363,7 @@ uint64_t MoveGenerator::get_king_moves(uint8_t square, Game game) const {
 
         if (kingside_castle_right && ((kingside_mask & all_pieces) == 0)) {
             uint64_t kingside_castle_pass_square_index = game.turn ? 5 : 61;
-            if (is_attacked(game, kingside_castle_pass_square_index, !game.turn)) {
+            if (get_attackers(game, kingside_castle_pass_square_index, !game.turn)) {
                 move_mask &= ~((uint64_t)1 << kingside_castle_pass_square_index);
             }
 
@@ -386,11 +377,11 @@ uint64_t MoveGenerator::get_king_moves(uint8_t square, Game game) const {
     return move_mask & ~blockers;
 }
 
-uint64_t MoveGenerator::get_knight_moves(uint8_t square, uint64_t blockers) const {
+uint64_t MoveGenerator::get_pseudo_legal_knight_moves(uint8_t square, uint64_t blockers) const {
     return knight_moves[square] & ~blockers;
 }
 
-uint64_t MoveGenerator::get_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passsant) const {
+uint64_t MoveGenerator::get_pseudo_legal_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passsant) const {
     uint64_t square_location = (uint64_t)1 << square;
 
     uint64_t first_push = colour ?
@@ -422,7 +413,7 @@ uint64_t MoveGenerator::get_pawn_moves(uint8_t square, uint64_t own_pieces, uint
     return movement | (capture_mask & opponent_pieces);
 }
 
-uint64_t MoveGenerator::get_rook_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
+uint64_t MoveGenerator::get_pseudo_legal_rook_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
     uint64_t relevant_blockers = (own_pieces | opponent_pieces) & rook_blocker_masks[square];
 
     magic_bitboard magic = rook_magic_bitboards[square];
@@ -432,7 +423,7 @@ uint64_t MoveGenerator::get_rook_moves(uint8_t square, uint64_t own_pieces, uint
     return moves & ~own_pieces;
 }
 
-uint64_t MoveGenerator::get_bishop_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
+uint64_t MoveGenerator::get_pseudo_legal_bishop_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
     uint64_t relevant_blockers = (own_pieces | opponent_pieces) & bishop_blockers_masks[square];
 
     magic_bitboard magic = bishop_magic_bitboards[square];
@@ -442,82 +433,89 @@ uint64_t MoveGenerator::get_bishop_moves(uint8_t square, uint64_t own_pieces, ui
     return moves & ~own_pieces;
 }
 
-uint64_t MoveGenerator::get_queen_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
-    return get_rook_moves(square, own_pieces, opponent_pieces) | get_bishop_moves(square, own_pieces, opponent_pieces);
+uint64_t MoveGenerator::get_pseudo_legal_queen_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const {
+    return get_pseudo_legal_rook_moves(square, own_pieces, opponent_pieces) | get_pseudo_legal_bishop_moves(square, own_pieces, opponent_pieces);
+}
+
+uint64_t MoveGenerator::get_pseudo_legal_moves(Game game, Piece piece, uint8_t square) const {
+    uint64_t own_pieces = game.turn ?
+            game.white : game.black;
+
+    uint64_t opponent_pieces = game.turn ?
+        game.black : game.white;
+
+    switch (piece) {
+        case PAWN:
+            return get_pseudo_legal_pawn_moves(square, own_pieces, opponent_pieces, game.turn, game.en_passant);
+        case KNIGHT:
+            return get_pseudo_legal_knight_moves(square, own_pieces);
+        case BISHOP:
+            return get_pseudo_legal_bishop_moves(square, own_pieces, opponent_pieces);
+        case ROOK:
+            return get_pseudo_legal_rook_moves(square, own_pieces, opponent_pieces);
+        case QUEEN:
+            return get_pseudo_legal_queen_moves(square, own_pieces, opponent_pieces);
+        case KING:
+            return get_pseudo_legal_king_moves(square, game);
+    }
+
+    return 0;
 }
 
 std::vector<Move> MoveGenerator::generate_moves(Game game) const {
     std::vector<Move> moves;
 
-    for (uint8_t square = 0; square < 64; square++) {
-        uint64_t square_mask = (uint64_t)1 << square;
-        uint64_t own_pieces = game.turn ?
+    for (Piece piece : {KING, PAWN, KNIGHT, BISHOP, ROOK, QUEEN}) {
+        uint64_t colour_bitboard = game.turn ?
             game.white : game.black;
+        uint64_t piece_bitboard = game.get_piece_bitboard(piece) & colour_bitboard;
 
-        uint64_t opponent_pieces = game.turn ?
-            game.black : game.white;
+        while (piece_bitboard != 0) {
+            uint8_t from_square = std::countr_zero(piece_bitboard);
+            uint64_t piece_moves = get_pseudo_legal_moves(game, piece, from_square);
 
-        uint64_t move_bitboard = 0;
-        Piece piece;
-        if (game.pawns & own_pieces & square_mask) {
-            move_bitboard = get_pawn_moves(square, own_pieces, opponent_pieces, game.turn, game.en_passant);
-            piece = PAWN;
-        }
-        else if (game.rooks & own_pieces & square_mask) {
-            move_bitboard = get_rook_moves(square, own_pieces, opponent_pieces);
-            piece = ROOK;
-        }
-        else if (game.knights & own_pieces & square_mask) {
-            move_bitboard = get_knight_moves(square, own_pieces);
-            piece = KNIGHT;
-        }
-        else if (game.bishops & own_pieces & square_mask) {
-            move_bitboard = get_bishop_moves(square, own_pieces, opponent_pieces);
-            piece = BISHOP;
-        }
-        else if (game.queens & own_pieces & square_mask) {
-            move_bitboard = get_queen_moves(square, own_pieces, opponent_pieces);
-            piece = QUEEN;
-        }
-        else if (game.kings & own_pieces & square_mask) {
-            move_bitboard = get_king_moves(square, game);
-            piece = KING;
-        }
+            while (piece_moves != 0) {
+                uint8_t to_square = std::countr_zero(piece_moves);
 
-        for (uint8_t to_square = 0; to_square < 64; to_square++) {
-            uint64_t to_square_mask = (uint64_t)1 << to_square;
-            if (to_square_mask & move_bitboard) {
-                if (piece == PAWN) {
-                    uint64_t promotion_rank = game.turn ?
-                    (uint64_t)255 << (7*8) :
-                    (uint64_t)255 << (0*8);
-
-                    if (to_square_mask & promotion_rank) {
-                        for (int8_t promotion_piece = 1; promotion_piece <= 4; promotion_piece++) {
-                            Move move(square, to_square, piece, promotion_piece);
+                switch (piece) {
+                    case KING: {
+                        if (!get_attackers(game, to_square, !game.turn)) {
+                            Move move(from_square, to_square, piece, -1);
                             moves.push_back(move);
                         }
-                        continue;
+                        break;
                     }
 
-                    Move move(square, to_square, piece, -1);
-                    moves.push_back(move);
-                }
+                    case PAWN: {
+                        uint64_t to_square_mask = (uint64_t)1 << to_square;
+                        uint64_t promotion_rank = game.turn ?
+                            (uint64_t)255 << (7*8) :
+                            (uint64_t)255 << (0*8);
 
-                else if (piece == KING) {
-                    if (!is_attacked(game, to_square, !game.turn)) {
-                        Move move(square, to_square, piece, -1);
+                        if (to_square_mask & promotion_rank) {
+                            for (Piece promotion_piece : {QUEEN, KNIGHT, ROOK, BISHOP}) {
+                                Move move(from_square, to_square, piece, promotion_piece);
+                                moves.push_back(move);
+                            }
+                        } else {
+                            Move move(from_square, to_square, piece, -1);
+                            moves.push_back(move);
+                        }
+                        break;
+                    }
+
+                    default: {
+                        Move move(from_square, to_square, piece, -1);
                         moves.push_back(move);
+                        break;
                     }
                 }
 
-                else {
-                    Move move(square, to_square, piece, -1);
-                    moves.push_back(move);
-                }
+                piece_moves &= piece_moves-1;
             }
-        }
 
+            piece_bitboard &= piece_bitboard-1;
+        }
     }
 
     return moves;

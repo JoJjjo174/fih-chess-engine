@@ -12,6 +12,20 @@
 
 class Game {
 public:
+    uint64_t white;
+    uint64_t black;
+    uint64_t pawns;
+    uint64_t bishops;
+    uint64_t knights;
+    uint64_t rooks;
+    uint64_t queens;
+    uint64_t kings;
+    bool turn;
+    uint8_t castling;
+    int en_passant;
+    uint16_t hmoves_capture_pawn;
+    uint16_t turn_number;
+
     Game(
         uint64_t white = 0xffff,
         uint64_t black = 0xffff000000000000,
@@ -28,21 +42,9 @@ public:
         uint16_t turn_number = 0
     );
 
-    void apply_move(Move move);
+    uint64_t get_piece_bitboard(Piece piece) const;
 
-    uint64_t white;
-    uint64_t black;
-    uint64_t pawns;
-    uint64_t bishops;
-    uint64_t knights;
-    uint64_t rooks;
-    uint64_t queens;
-    uint64_t kings;
-    bool turn;
-    uint8_t castling;
-    int en_passant;
-    uint16_t hmoves_capture_pawn;
-    uint16_t turn_number;
+    void apply_move(Move move);
 
     static Game parse_fen(std::string fen);
 };

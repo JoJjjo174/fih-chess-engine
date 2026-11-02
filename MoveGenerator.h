@@ -37,17 +37,18 @@ private:
     uint64_t calculate_bishop_moves_slow(uint8_t square, uint64_t blockers);
     magic_bitboard calculate_magic(int square, bool is_rook, int offset);
 
-    uint64_t get_king_moves(uint8_t square, Game game) const;
-    uint64_t get_knight_moves(uint8_t square, uint64_t blockers) const;
-    uint64_t get_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passant) const;
-    uint64_t get_rook_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const;
-    uint64_t get_bishop_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const;
-    uint64_t get_queen_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const;
+    uint64_t get_pseudo_legal_king_moves(uint8_t square, Game game) const;
+    uint64_t get_pseudo_legal_knight_moves(uint8_t square, uint64_t blockers) const;
+    uint64_t get_pseudo_legal_pawn_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces, bool colour, int en_passant) const;
+    uint64_t get_pseudo_legal_rook_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const;
+    uint64_t get_pseudo_legal_bishop_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const;
+    uint64_t get_pseudo_legal_queen_moves(uint8_t square, uint64_t own_pieces, uint64_t opponent_pieces) const;
+    uint64_t get_pseudo_legal_moves(Game game, Piece piece, uint8_t square) const;
 
     uint8_t vertical_change(uint8_t from, int8_t amount);
     uint8_t horizontal_change(uint8_t from, int8_t amount);
 
-    bool is_attacked(Game game, uint8_t square, bool attacker_colour) const;
+    uint64_t get_attackers(Game game, uint8_t square, bool attacker_colour) const;
 
 public:
     MoveGenerator();
