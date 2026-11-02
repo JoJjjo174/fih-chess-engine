@@ -32,9 +32,17 @@ uint8_t MoveGenerator::horizontal_change(uint8_t from, int8_t amount) {
     return new_square;
 }
 
-uint64_t MoveGenerator::get_attackers(Game game, uint8_t square, bool attacker_colour) const {
+uint64_t MoveGenerator::get_attackers(Game game, uint8_t square, bool attacker_colour, bool ignore_king) const {
     uint64_t colour_bitboard = attacker_colour ?
         game.white : game.black;
+
+    uint64_t remove_king_bitboard = ~0;
+    if (ignore_king) {
+        uint64_t own_pieces = !attacker_colour ?
+            game.white : game.black;
+
+        remove_king_bitboard = ~(own_pieces & game.kings);
+    }
 
     uint64_t attacker_bitboard = 0;
 
@@ -46,13 +54,13 @@ uint64_t MoveGenerator::get_attackers(Game game, uint8_t square, bool attacker_c
     attacker_bitboard |= pawn_locations & (colour_bitboard & game.pawns);
 
 
-    uint64_t relevant_blockers_rooks = (game.white | game.black) & rook_blocker_masks[square];
+    uint64_t relevant_blockers_rooks = (game.white | game.black) & rook_blocker_masks[square] & remove_king_bitboard;
     magic_bitboard rook_magic = rook_magic_bitboards[square];
     uint64_t rook_key = ((relevant_blockers_rooks * rook_magic.bitboard) >> (64 - rook_magic.relevant_bits)) + rook_magic.offset;
     uint64_t rook_locations = rook_moves[rook_key];
     attacker_bitboard |= rook_locations & (colour_bitboard & (game.rooks | game.queens));
 
-    uint64_t relevant_blockers_bishops = (game.white | game.black) & bishop_blockers_masks[square];
+    uint64_t relevant_blockers_bishops = (game.white | game.black) & bishop_blockers_masks[square] & remove_king_bitboard;
     magic_bitboard bishop_magic = bishop_magic_bitboards[square];
     uint64_t bishop_key = ((relevant_blockers_bishops * bishop_magic.bitboard) >> (64 - bishop_magic.relevant_bits)) + bishop_magic.offset;
     uint64_t bishop_locations = bishop_moves[bishop_key];
@@ -479,7 +487,7 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
                 switch (piece) {
                     case KING: {
-                        if (!get_attackers(game, to_square, !game.turn)) {
+                        if (!get_attackers(game, to_square, !game.turn, true)) {
                             Move move(from_square, to_square, piece, -1);
                             moves.push_back(move);
                         }
