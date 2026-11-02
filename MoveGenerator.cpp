@@ -15,6 +15,7 @@ MoveGenerator::MoveGenerator() {
     precompute_bishop_blocker_masks();
     precompute_rook_moves();
     precompute_bishop_moves();
+    precompute_rays();
 }
 
 uint8_t MoveGenerator::vertical_change(uint8_t from, int8_t amount) {
@@ -67,6 +68,56 @@ uint64_t MoveGenerator::get_attackers(Game game, uint8_t square, bool attacker_c
     attacker_bitboard |= bishop_locations & (colour_bitboard & (game.bishops | game.queens));
 
     return attacker_bitboard;
+}
+
+void MoveGenerator::precompute_rays() {
+    for (uint8_t square1 = 0; square1 < 64; square1++) {
+        for (uint8_t square2 = 0; square2 < 64; square2++) {
+            if (square1 == square2) {
+                rays[square1][square2] = 0;
+                continue;
+            }
+
+            uint8_t min_square = std::min(square1, square2);
+            uint8_t max_square = std::max(square1, square2);
+
+            uint8_t min_square_rank = min_square / 8;
+            uint8_t max_square_rank = max_square / 8;
+            uint8_t min_square_file = min_square % 8;
+            uint8_t max_square_file = max_square % 8;
+
+            uint64_t ray = 0;
+            // horizontal
+            if (min_square_rank == max_square_rank) {
+                for (int i = min_square+1; i < max_square; i++) {
+                    ray |= (uint64_t)1 << i;
+                }
+            }
+
+            // vertical
+            else if (min_square_file == max_square_file) {
+                for (int i = 1; i < (max_square_rank-min_square_rank); i++) {
+                    ray |= (uint64_t)1 << (min_square+i*8);
+                }
+            }
+
+            // schräg links nach rechts
+            else if (((max_square-min_square) % 9) == 0) {
+                for (int i = 1; i < (max_square_rank-min_square_rank); i++) {
+                    ray |= (uint64_t)1 << (min_square+i*9);
+                }
+            }
+
+            // schräg rechts nach links
+            else if (((max_square-min_square) % 7) == 0) {
+                for (int i = 1; i < (max_square_rank-min_square_rank); i++) {
+                    ray |= (uint64_t)1 << (min_square+i*7);
+                }
+            }
+
+            rays[square1][square2] = ray;
+        }
+    }
 }
 
 void MoveGenerator::precompute_king_moves() {
@@ -473,6 +524,7 @@ uint64_t MoveGenerator::get_pseudo_legal_moves(Game game, Piece piece, uint8_t s
 std::vector<Move> MoveGenerator::generate_moves(Game game) const {
     std::vector<Move> moves;
 
+    uint64_t check_block_mask = ~0;
     for (Piece piece : {KING, PAWN, KNIGHT, BISHOP, ROOK, QUEEN}) {
         uint64_t colour_bitboard = game.turn ?
             game.white : game.black;
@@ -480,7 +532,7 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
         while (piece_bitboard != 0) {
             uint8_t from_square = std::countr_zero(piece_bitboard);
-            uint64_t piece_moves = get_pseudo_legal_moves(game, piece, from_square);
+            uint64_t piece_moves = get_pseudo_legal_moves(game, piece, from_square) & check_block_mask;
 
             while (piece_moves != 0) {
                 uint8_t to_square = std::countr_zero(piece_moves);
@@ -524,7 +576,14 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
             if (piece == KING) {
                 uint64_t king_attackers = get_attackers(game, from_square, !game.turn);
-                if (king_attackers > 1) {
+                if (std::popcount(king_attackers) == 1) {
+                    check_block_mask = 0;
+                    while (king_attackers != 0) {
+                        uint8_t attacker_square = std::countr_zero(king_attackers);
+                        check_block_mask |= rays[from_square][attacker_square] | ((uint64_t)1 << attacker_square);
+                        king_attackers &= king_attackers-1;
+                    }
+                } else if (std::popcount(king_attackers) > 1) {
                     return moves;
                 }
             }

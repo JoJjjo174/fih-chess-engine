@@ -23,6 +23,7 @@ private:
     magic_bitboard bishop_magic_bitboards[64];
     uint64_t rook_moves[102400];
     uint64_t bishop_moves[5248];
+    uint64_t rays[64][64];
 
     void precompute_king_moves();
     void precompute_knight_moves();
@@ -31,6 +32,7 @@ private:
     void precompute_bishop_blocker_masks();
     void precompute_rook_moves();
     void precompute_bishop_moves();
+    void precompute_rays();
 
     std::vector<uint64_t> generate_all_occupancies(uint64_t mask);
     uint64_t calculate_rook_moves_slow(uint8_t square, uint64_t blockers);
