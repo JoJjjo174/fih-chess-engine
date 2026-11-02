@@ -7,16 +7,20 @@
 #include <cstdint>
 #include <string>
 
+#include "Piece.h"
+
 
 class Move {
 private:
-    uint8_t from;
-    uint8_t to;
-    int8_t promotion;
     char get_promotion_char(int8_t id);
 
 public:
-    Move(uint8_t from, uint8_t to, int8_t promotion=-1);
+    uint8_t from;
+    uint8_t to;
+    Piece piece;
+    int8_t promotion;
+
+    Move(uint8_t from, uint8_t to, Piece piece, int8_t promotion=-1);
     std::string to_uci();
 };
 

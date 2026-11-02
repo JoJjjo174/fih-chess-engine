@@ -11,4 +11,5 @@ add_executable(fih main.cpp
         Move.h
         MoveGenerator.cpp
         MoveGenerator.h
-        magic_bitboard.h)
+        magic_bitboard.h
+        Piece.h)

@@ -458,58 +458,61 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
             game.black : game.white;
 
         uint64_t move_bitboard = 0;
-        bool pawn_move = false;
-        bool king_move = false;
+        Piece piece;
         if (game.pawns & own_pieces & square_mask) {
             move_bitboard = get_pawn_moves(square, own_pieces, opponent_pieces, game.turn, game.en_passant);
-            pawn_move = true;
+            piece = PAWN;
         }
         else if (game.rooks & own_pieces & square_mask) {
             move_bitboard = get_rook_moves(square, own_pieces, opponent_pieces);
+            piece = ROOK;
         }
         else if (game.knights & own_pieces & square_mask) {
             move_bitboard = get_knight_moves(square, own_pieces);
+            piece = KNIGHT;
         }
         else if (game.bishops & own_pieces & square_mask) {
             move_bitboard = get_bishop_moves(square, own_pieces, opponent_pieces);
+            piece = BISHOP;
         }
         else if (game.queens & own_pieces & square_mask) {
             move_bitboard = get_queen_moves(square, own_pieces, opponent_pieces);
+            piece = QUEEN;
         }
         else if (game.kings & own_pieces & square_mask) {
             move_bitboard = get_king_moves(square, game);
-            king_move = true;
+            piece = KING;
         }
 
         for (uint8_t to_square = 0; to_square < 64; to_square++) {
             uint64_t to_square_mask = (uint64_t)1 << to_square;
             if (to_square_mask & move_bitboard) {
-                if (pawn_move) {
+                if (piece == PAWN) {
                     uint64_t promotion_rank = game.turn ?
                     (uint64_t)255 << (7*8) :
                     (uint64_t)255 << (0*8);
 
                     if (to_square_mask & promotion_rank) {
-                        for (int8_t promotion_piece = 0; promotion_piece < 4; promotion_piece++) {
-                            Move move(square, to_square, promotion_piece);
+                        for (int8_t promotion_piece = 1; promotion_piece <= 4; promotion_piece++) {
+                            Move move(square, to_square, piece, promotion_piece);
                             moves.push_back(move);
                         }
                         continue;
                     }
 
-                    Move move(square, to_square, -1);
+                    Move move(square, to_square, piece, -1);
                     moves.push_back(move);
                 }
 
-                else if (king_move) {
+                else if (piece == KING) {
                     if (!is_attacked(game, to_square, !game.turn)) {
-                        Move move(square, to_square, -1);
+                        Move move(square, to_square, piece, -1);
                         moves.push_back(move);
                     }
                 }
 
                 else {
-                    Move move(square, to_square, -1);
+                    Move move(square, to_square, piece, -1);
                     moves.push_back(move);
                 }
             }

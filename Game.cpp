@@ -25,6 +25,91 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     this->turn_number = turn_number;
 }
 
+void Game::apply_move(const Move move) {
+    uint64_t from_mask = (uint64_t)1 << move.from;
+    uint64_t to_mask = (uint64_t)1 << move.to;
+
+    uint64_t& own = turn ?
+        white : black;
+
+    uint64_t& opponent = turn ?
+        black : white;
+
+    own &= ~from_mask;
+    own |= to_mask;
+
+    switch (move.piece) {
+        case PAWN:
+            pawns &= ~from_mask;
+        case BISHOP:
+            bishops &= ~from_mask;
+        case KNIGHT:
+            knights &= ~from_mask;
+        case ROOK:
+            rooks &= ~from_mask;
+        case QUEEN:
+            queens &= ~from_mask;
+        case KING:
+            kings &= ~from_mask;
+    }
+
+    Piece to_piece = move.promotion == -1 ?
+        move.piece : (Piece)move.promotion;
+
+    switch (to_piece) {
+        case PAWN:
+            pawns |= to_mask;
+        case BISHOP:
+            bishops |= to_mask;
+        case KNIGHT:
+            knights |= to_mask;
+        case ROOK:
+            rooks |= to_mask;
+        case QUEEN:
+            queens |= to_mask;
+        case KING:
+            kings |= to_mask;
+    }
+
+    bool capture = false;
+    if (to_mask & opponent) {
+        capture = true;
+
+        opponent &= ~to_mask;
+        pawns &= ~to_mask;
+        bishops &= ~to_mask;
+        knights &= ~to_mask;
+        rooks &= ~to_mask;
+        queens &= ~to_mask;
+    }
+
+    else if ((move.piece == PAWN) && (move.to == en_passant)) {
+        capture = true;
+
+        uint64_t en_passant_mask = turn ?
+            to_mask >> 8 : to_mask << 8;
+
+        opponent &= ~en_passant_mask;
+        pawns &= ~en_passant_mask;
+    }
+
+    // -------------------------------
+
+    if (!turn) {
+        turn_number++;
+    }
+
+    turn = !turn;
+
+    if ((move.piece != PAWN) && !capture) {
+        hmoves_capture_pawn++;
+    } else {
+        hmoves_capture_pawn = 0;
+    }
+
+    // Missing castling!
+}
+
 Game Game::parse_fen(std::string fen) {
     std::vector<std::string> parts; // Vektor ist wie eine Liste
     std::istringstream iss(fen);    // Klasse zum processen von Strings

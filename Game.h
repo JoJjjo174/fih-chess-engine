@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <string>
 
+#include "Move.h"
+
 
 class Game {
 public:
@@ -25,7 +27,9 @@ public:
         uint16_t hmoves_capture_pawn = 0,
         uint16_t turn_number = 0
     );
-    static Game parse_fen(std::string fen);
+
+    void apply_move(Move move);
+
     uint64_t white;
     uint64_t black;
     uint64_t pawns;
@@ -39,6 +43,8 @@ public:
     int en_passant;
     uint16_t hmoves_capture_pawn;
     uint16_t turn_number;
+
+    static Game parse_fen(std::string fen);
 };
 
 

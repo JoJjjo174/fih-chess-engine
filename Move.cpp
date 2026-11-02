@@ -6,21 +6,22 @@
 
 #include <iostream>
 
-Move::Move(uint8_t from, uint8_t to, int8_t promotion) {
+Move::Move(uint8_t from, uint8_t to, Piece piece, int8_t promotion) {
     this->from = from;
     this->to = to;
+    this->piece = piece;
     this->promotion = promotion;
 }
 
 char Move::get_promotion_char(int8_t id) {
     switch (id) {
-        case 0:
+        case QUEEN:
             return 'q';
-        case 1:
+        case KNIGHT:
             return 'n';
-        case 2:
+        case ROOK:
             return 'r';
-        case 3:
+        case BISHOP:
             return 'b';
     }
 }
