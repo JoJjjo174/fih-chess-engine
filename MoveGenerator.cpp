@@ -4,6 +4,7 @@
 
 #include "MoveGenerator.h"
 
+#include <cstring>
 #include <iostream>
 #include <random>
 
@@ -70,6 +71,20 @@ uint64_t MoveGenerator::get_attackers(Game game, uint8_t square, bool attacker_c
     return attacker_bitboard;
 }
 
+uint64_t MoveGenerator::get_potential_sliding_attackers(uint8_t square, uint64_t opponent_sliders) const {
+    uint64_t rook_blockers = opponent_sliders & rook_blocker_masks[square];
+    magic_bitboard rook_magic = rook_magic_bitboards[square];
+    uint64_t rook_key = ((rook_blockers  * rook_magic.bitboard) >> (64 - rook_magic.relevant_bits)) + rook_magic.offset;
+    uint64_t rook_rays = rook_moves[rook_key];
+
+    uint64_t bishop_blockers = opponent_sliders & bishop_blockers_masks[square];
+    magic_bitboard bishop_magic = bishop_magic_bitboards[square];
+    uint64_t bishop_key = ((bishop_blockers  * bishop_magic.bitboard) >> (64 - bishop_magic.relevant_bits)) + bishop_magic.offset;
+    uint64_t bishop_rays = bishop_moves[bishop_key];
+
+    return (rook_rays | bishop_rays) & opponent_sliders;
+}
+
 void MoveGenerator::precompute_rays() {
     for (uint8_t square1 = 0; square1 < 64; square1++) {
         for (uint8_t square2 = 0; square2 < 64; square2++) {
@@ -118,6 +133,8 @@ void MoveGenerator::precompute_rays() {
             rays[square1][square2] = ray;
         }
     }
+
+    // Bug!: schräge slider line wraps
 }
 
 void MoveGenerator::precompute_king_moves() {
@@ -525,6 +542,8 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
     std::vector<Move> moves;
 
     uint64_t check_block_mask = ~0;
+    uint64_t pinning_masks[64];
+    memset(pinning_masks, 0xff, sizeof(pinning_masks));
     for (Piece piece : {KING, PAWN, KNIGHT, BISHOP, ROOK, QUEEN}) {
         uint64_t colour_bitboard = game.turn ?
             game.white : game.black;
@@ -532,7 +551,7 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
         while (piece_bitboard != 0) {
             uint8_t from_square = std::countr_zero(piece_bitboard);
-            uint64_t piece_moves = get_pseudo_legal_moves(game, piece, from_square) & check_block_mask;
+            uint64_t piece_moves = get_pseudo_legal_moves(game, piece, from_square) & check_block_mask & pinning_masks[from_square];
 
             while (piece_moves != 0) {
                 uint8_t to_square = std::countr_zero(piece_moves);
@@ -585,6 +604,22 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
                     }
                 } else if (std::popcount(king_attackers) > 1) {
                     return moves;
+                }
+
+                uint64_t opponent = game.turn ? game.black : game.white;
+                uint64_t opponent_sliders = opponent & (game.bishops | game.rooks | game.queens);
+                uint64_t potential_slider_attackers = get_potential_sliding_attackers(from_square, opponent_sliders);
+                while (potential_slider_attackers != 0) {
+                    uint8_t potential_attacker_square = std::countr_zero(potential_slider_attackers);
+
+                    uint64_t pin_ray = rays[from_square][potential_attacker_square];
+                    uint64_t potential_pinned_pieces = colour_bitboard & pin_ray;
+                    if (std::popcount(potential_pinned_pieces) == 1) {
+                        uint8_t pinned_piece_index = std::countr_zero(potential_pinned_pieces);
+                        pinning_masks[pinned_piece_index] = pin_ray;
+                    }
+
+                    potential_slider_attackers &= potential_slider_attackers-1;
                 }
             }
 

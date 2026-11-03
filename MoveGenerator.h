@@ -51,6 +51,7 @@ private:
     uint8_t horizontal_change(uint8_t from, int8_t amount);
 
     uint64_t get_attackers(Game game, uint8_t square, bool attacker_colour, bool ignore_king = false) const;
+    uint64_t get_potential_sliding_attackers(uint8_t square, uint64_t opponent_sliders) const;
 
 public:
     MoveGenerator();
