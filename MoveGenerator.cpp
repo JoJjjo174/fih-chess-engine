@@ -71,13 +71,13 @@ uint64_t MoveGenerator::get_attackers(Game game, uint8_t square, bool attacker_c
     return attacker_bitboard;
 }
 
-uint64_t MoveGenerator::get_potential_sliding_attackers(uint8_t square, uint64_t opponent_sliders) const {
-    uint64_t rook_blockers = opponent_sliders & rook_blocker_masks[square];
+uint64_t MoveGenerator::get_potential_sliding_attackers(uint8_t square, uint64_t opponent, uint64_t opponent_sliders) const {
+    uint64_t rook_blockers = opponent & rook_blocker_masks[square];
     magic_bitboard rook_magic = rook_magic_bitboards[square];
     uint64_t rook_key = ((rook_blockers  * rook_magic.bitboard) >> (64 - rook_magic.relevant_bits)) + rook_magic.offset;
     uint64_t rook_rays = rook_moves[rook_key];
 
-    uint64_t bishop_blockers = opponent_sliders & bishop_blockers_masks[square];
+    uint64_t bishop_blockers = opponent & bishop_blockers_masks[square];
     magic_bitboard bishop_magic = bishop_magic_bitboards[square];
     uint64_t bishop_key = ((bishop_blockers  * bishop_magic.bitboard) >> (64 - bishop_magic.relevant_bits)) + bishop_magic.offset;
     uint64_t bishop_rays = bishop_moves[bishop_key];
@@ -608,7 +608,17 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
                 uint64_t opponent = game.turn ? game.black : game.white;
                 uint64_t opponent_sliders = opponent & (game.bishops | game.rooks | game.queens);
-                uint64_t potential_slider_attackers = get_potential_sliding_attackers(from_square, opponent_sliders);
+                if (game.en_passant != -1) {
+                    uint64_t en_passant_rank = game.turn ?
+                        (uint64_t)255 << (4*8) : (uint64_t)255 << (3*8);
+
+                    if (en_passant_rank & game.kings & colour_bitboard) {
+                        opponent &= game.turn ?
+                            ~((uint64_t)1 << (game.en_passant-8)) : ~((uint64_t)1 << (game.en_passant+8));
+                    }
+                }
+
+                uint64_t potential_slider_attackers = get_potential_sliding_attackers(from_square, opponent, opponent_sliders);
                 while (potential_slider_attackers != 0) {
                     uint8_t potential_attacker_square = std::countr_zero(potential_slider_attackers);
 
