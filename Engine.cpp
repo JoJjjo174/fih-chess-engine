@@ -28,28 +28,37 @@ int Engine::evaluate(Game game) {
     return white - black;
 }
 
-int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing) {
+Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing) {
     if (depth == 0) {
-        return evaluate(game);
+        return Evaluation(evaluate(game), {});
     }
 
-    int best_eval = maximizing ? -999999 : 999999;
+    int best_eval_value = maximizing ? -999999 : 999999;
+    Evaluation best_evaluation;
 
     std::vector<Move> moves = generator.generate_moves(game);
 
     for (Move move : moves) {
         Game new_game = game.clone();
         new_game.apply_move(move);
-        int evaluation = minimax(new_game, depth-1, alpha, beta, !maximizing);
+        Evaluation evaluation = minimax(new_game, depth-1, alpha, beta, !maximizing);
 
         if (maximizing) {
-            best_eval = std::max(best_eval, evaluation);
-            alpha = std::max(alpha, evaluation);
+            if (evaluation.eval > best_eval_value) {
+                best_eval_value = evaluation.eval;
+                best_evaluation = evaluation;
+                best_evaluation.moves.push_back(move);
+            }
+            alpha = std::max(alpha, evaluation.eval);
         }
 
         else {
-            best_eval = std::min(best_eval, evaluation);
-            beta = std::min(beta, evaluation);
+            if (evaluation.eval < best_eval_value) {
+                best_eval_value = evaluation.eval;
+                best_evaluation = evaluation;
+                best_evaluation.moves.push_back(move);
+            }
+            beta = std::min(beta, evaluation.eval);
         }
 
         if (beta <= alpha) {
@@ -57,9 +66,9 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing) 
         }
     }
 
-    return best_eval;
+    return best_evaluation;
 }
 
-int Engine::find_best_move(Game game, int max_depth) {
+Evaluation Engine::find_best_move(Game game, int max_depth) {
     return minimax(game, max_depth, -999999, 999999, game.turn);
 }

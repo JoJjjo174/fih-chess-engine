@@ -14,4 +14,5 @@ add_executable(fih main.cpp
         magic_bitboard.h
         Piece.h
         Engine.cpp
-        Engine.h)
+        Engine.h
+        Evaluation.h)
