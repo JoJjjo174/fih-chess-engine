@@ -59,16 +59,22 @@ void Game::apply_move(const Move move) {
     switch (move.piece) {
         case PAWN:
             pawns &= ~from_mask;
+            break;
         case BISHOP:
             bishops &= ~from_mask;
+            break;
         case KNIGHT:
             knights &= ~from_mask;
+            break;
         case ROOK:
             rooks &= ~from_mask;
+            break;
         case QUEEN:
             queens &= ~from_mask;
+            break;
         case KING:
             kings &= ~from_mask;
+            break;
     }
 
     Piece to_piece = move.promotion == -1 ?
@@ -77,16 +83,22 @@ void Game::apply_move(const Move move) {
     switch (to_piece) {
         case PAWN:
             pawns |= to_mask;
+            break;
         case BISHOP:
             bishops |= to_mask;
+            break;
         case KNIGHT:
             knights |= to_mask;
+            break;
         case ROOK:
             rooks |= to_mask;
+            break;
         case QUEEN:
             queens |= to_mask;
+            break;
         case KING:
             kings |= to_mask;
+            break;
     }
 
     bool capture = false;
@@ -111,6 +123,58 @@ void Game::apply_move(const Move move) {
         pawns &= ~en_passant_mask;
     }
 
+    if (move.piece == KING) {
+        uint64_t queenside_castle_square = turn ? 4 : 288230376151711744;
+        uint64_t kingside_castle_square = turn ? 64 : 4611686018427387904;
+
+        uint8_t castling_bit_offset = turn ? 2 : 0;
+        bool queenside_castle_right = castling & (1 << castling_bit_offset);
+        bool kingside_castle_right = castling & (1 << (castling_bit_offset+1));
+
+        if (queenside_castle_right && (to_mask & queenside_castle_square)) {
+            uint64_t rook_mask = turn ?
+                1 : 72057594037927936;
+            own &= ~rook_mask;
+            rooks &= ~rook_mask;
+
+            uint64_t rook_to_mask = turn ?
+                8 : 576460752303423488;
+            own |= rook_to_mask;
+            rooks |= rook_to_mask;
+        }
+
+        else if (kingside_castle_right && (to_mask & kingside_castle_square)) {
+            uint64_t rook_mask = turn ?
+                128 : 9223372036854775808;
+            own &= ~rook_mask;
+            rooks &= ~rook_mask;
+
+            uint64_t rook_to_mask = turn ?
+                32 : 2305843009213693952;
+            own |= rook_to_mask;
+            rooks |= rook_to_mask;
+        }
+
+        castling &= ~3 << castling_bit_offset; // clear both castling rights for a colour
+    }
+
+    if (move.piece == ROOK) {
+        uint64_t queenside_rook_mask = turn ?
+                1 : 72057594037927936;
+        uint64_t kingside_rook_mask = turn ?
+                128 : 9223372036854775808;
+
+        if (from_mask & queenside_rook_mask) {
+            uint8_t castling_bit_offset = turn ? 2 : 0;
+            castling &= ~(1 << castling_bit_offset);
+        }
+
+        else if (from_mask & kingside_rook_mask) {
+            uint8_t castling_bit_offset = turn ? 2 : 0;
+            castling &= ~(1 << (castling_bit_offset+1));
+        }
+    }
+
     // -------------------------------
 
     if (!turn) {
@@ -126,6 +190,11 @@ void Game::apply_move(const Move move) {
     }
 
     // Missing castling!
+}
+
+Game Game::clone() const {
+    Game new_game(white, black, pawns, bishops, knights, rooks, queens, kings, turn, castling, en_passant, hmoves_capture_pawn, turn_number);
+    return new_game;
 }
 
 Game Game::parse_fen(std::string fen) {

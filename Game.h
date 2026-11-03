@@ -42,6 +42,8 @@ public:
         uint16_t turn_number = 0
     );
 
+    Game clone() const;
+
     uint64_t get_piece_bitboard(Piece piece) const;
 
     void apply_move(Move move);

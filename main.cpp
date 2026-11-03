@@ -1,18 +1,28 @@
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <iostream>
+
+#include "Engine.h"
 #include "Game.h"
 #include "MoveGenerator.h"
 
 int main() {
 
     MoveGenerator move_generator;
-    Game game = Game::parse_fen("8/6K1/8/8/Q1pP1n1k/8/8/8 b - d3 0 1");
+    Game game;
+    Engine engine(move_generator);
 
-    std::vector<Move> moves = move_generator.generate_moves(game);
+    auto start = std::chrono::high_resolution_clock::now();
 
-    for (Move move : moves) {
-        std::cout << move.to_uci() << std::endl;
-    }
+    std::cout << engine.find_best_move(game, 9) << std::endl;
+
+    auto stop = std::chrono::high_resolution_clock::now();
+
+    auto duration =
+        duration_cast<std::chrono::milliseconds>(
+            stop - start);
+
+    std::cout << duration << std::endl;
 
 }
