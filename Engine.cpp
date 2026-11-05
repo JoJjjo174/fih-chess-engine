@@ -4,6 +4,8 @@
 
 #include "Engine.h"
 
+#include <algorithm>
+#include <iostream>
 #include <vector>
 
 Engine::Engine(MoveGenerator generator) {
@@ -32,11 +34,15 @@ Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maxim
     if (depth == 0) {
         return Evaluation(evaluate(game), {});
     }
-
-    int best_eval_value = maximizing ? -999999 : 999999;
-    Evaluation best_evaluation;
-
     std::vector<Move> moves = generator.generate_moves(game);
+    if (game.game_state == DRAW) {
+        return Evaluation(0, {});
+    }
+    if (game.game_state == CHECKMATE) {
+        return Evaluation(game.turn ? -100000-depth : 100000+depth, {});
+    }
+
+    Evaluation best_evaluation = Evaluation(maximizing ? -999999 : 999999, {});
 
     for (Move move : moves) {
         Game new_game = game.clone();
@@ -44,8 +50,7 @@ Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maxim
         Evaluation evaluation = minimax(new_game, depth-1, alpha, beta, !maximizing);
 
         if (maximizing) {
-            if (evaluation.eval > best_eval_value) {
-                best_eval_value = evaluation.eval;
+            if (evaluation.eval > best_evaluation.eval) {
                 best_evaluation = evaluation;
                 best_evaluation.moves.push_back(move);
             }
@@ -53,8 +58,7 @@ Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maxim
         }
 
         else {
-            if (evaluation.eval < best_eval_value) {
-                best_eval_value = evaluation.eval;
+            if (evaluation.eval < best_evaluation.eval) {
                 best_evaluation = evaluation;
                 best_evaluation.moves.push_back(move);
             }
@@ -69,6 +73,46 @@ Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maxim
     return best_evaluation;
 }
 
-Evaluation Engine::find_best_move(Game game, int max_depth) {
-    return minimax(game, max_depth, -999999, 999999, game.turn);
+std::vector<Evaluation> Engine::find_best_move(Game game, int max_depth) {
+    int alpha = -999999;
+    int beta = 999999;
+
+    std::vector<Evaluation> evaluated_moves = {};
+
+    if (max_depth == 0) {
+        return {Evaluation(evaluate(game), {})};
+    }
+    std::vector<Move> moves = generator.generate_moves(game);
+    if (game.game_state == DRAW) {
+        return {Evaluation(0, {})};
+    }
+    if (game.game_state == CHECKMATE) {
+        return {Evaluation(game.turn ? -100000-max_depth : 100000+max_depth, {})};
+    }
+
+    for (Move move : moves) {
+        Game new_game = game;
+        new_game.apply_move(move);
+        Evaluation evaluation = minimax(new_game, max_depth-1, alpha, beta, !game.turn);
+
+        if (game.turn) {
+            alpha = std::max(alpha, evaluation.eval);
+        }
+
+        else {
+            beta = std::min(beta, evaluation.eval);
+        }
+
+        evaluation.moves.push_back(move);
+        evaluated_moves.push_back(evaluation);
+
+        if (beta <= alpha) {
+            break;
+        }
+    }
+
+    std::sort(evaluated_moves.begin(), evaluated_moves.end(), [](const Evaluation& a, const Evaluation&b) {
+       return a.eval > b.eval;
+    });
+    return evaluated_moves;
 }

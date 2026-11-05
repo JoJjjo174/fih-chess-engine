@@ -23,6 +23,7 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     this->en_passant = en_passant;
     this->hmoves_capture_pawn = hmoves_capture_pawn;
     this->turn_number = turn_number;
+    game_state = UNKNOWN;
 }
 
 uint64_t Game::get_piece_bitboard(Piece piece) const {
@@ -77,6 +78,28 @@ void Game::apply_move(const Move move) {
             break;
     }
 
+    bool capture = false;
+    if (to_mask & opponent) {
+        capture = true;
+
+        opponent &= ~to_mask;
+        pawns &= ~to_mask;
+        bishops &= ~to_mask;
+        knights &= ~to_mask;
+        rooks &= ~to_mask;
+        queens &= ~to_mask;
+    }
+
+    else if ((move.piece == PAWN) && (move.to == en_passant)) {
+        capture = true;
+
+        uint64_t en_passant_mask = turn ?
+            to_mask >> 8 : to_mask << 8;
+
+        opponent &= ~en_passant_mask;
+        pawns &= ~en_passant_mask;
+    }
+
     Piece to_piece = move.promotion == -1 ?
         move.piece : (Piece)move.promotion;
 
@@ -101,29 +124,7 @@ void Game::apply_move(const Move move) {
             break;
     }
 
-    bool capture = false;
-    if (to_mask & opponent) {
-        capture = true;
-
-        opponent &= ~to_mask;
-        pawns &= ~to_mask;
-        bishops &= ~to_mask;
-        knights &= ~to_mask;
-        rooks &= ~to_mask;
-        queens &= ~to_mask;
-    }
-
-    else if ((move.piece == PAWN) && (move.to == en_passant)) {
-        capture = true;
-
-        uint64_t en_passant_mask = turn ?
-            to_mask >> 8 : to_mask << 8;
-
-        opponent &= ~en_passant_mask;
-        pawns &= ~en_passant_mask;
-    }
-
-    if (move.piece == KING) {
+    if (!capture && move.piece == KING) {
         uint64_t queenside_castle_square = turn ? 4 : 288230376151711744;
         uint64_t kingside_castle_square = turn ? 64 : 4611686018427387904;
 
@@ -189,7 +190,7 @@ void Game::apply_move(const Move move) {
         hmoves_capture_pawn = 0;
     }
 
-    // Missing castling!
+    game_state = UNKNOWN;
 }
 
 Game Game::clone() const {

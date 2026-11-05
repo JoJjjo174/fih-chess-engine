@@ -541,6 +541,8 @@ uint64_t MoveGenerator::get_pseudo_legal_moves(Game game, Piece piece, uint8_t s
 std::vector<Move> MoveGenerator::generate_moves(Game game) const {
     std::vector<Move> moves;
 
+    bool king_in_check = false;
+
     uint64_t check_block_mask = ~0;
     uint64_t pinning_masks[64];
     memset(pinning_masks, 0xff, sizeof(pinning_masks));
@@ -596,6 +598,7 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
             if (piece == KING) {
                 uint64_t king_attackers = get_attackers(game, from_square, !game.turn);
                 if (std::popcount(king_attackers) == 1) {
+                    king_in_check = true;
                     check_block_mask = 0;
                     while (king_attackers != 0) {
                         uint8_t attacker_square = std::countr_zero(king_attackers);
@@ -603,6 +606,7 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
                         king_attackers &= king_attackers-1;
                     }
                 } else if (std::popcount(king_attackers) > 1) {
+                    king_in_check = true;
                     return moves;
                 }
 
@@ -635,6 +639,17 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
             piece_bitboard &= piece_bitboard-1;
         }
+    }
+
+    if (moves.empty()) {
+        if (king_in_check) {
+            game.game_state = CHECKMATE;
+        } else {
+            game.game_state = DRAW;
+        }
+
+    } else {
+        game.game_state = ACTIVE;
     }
 
     return moves;

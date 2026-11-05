@@ -15,4 +15,5 @@ add_executable(fih main.cpp
         Piece.h
         Engine.cpp
         Engine.h
-        Evaluation.h)
+        Evaluation.h
+        GameState.h)

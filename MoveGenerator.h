@@ -13,17 +13,17 @@
 
 class MoveGenerator {
 private:
-    uint64_t king_moves[64];
-    uint64_t knight_moves[64];
-    uint64_t white_pawn_captures[64];
-    uint64_t black_pawn_captures[64];
-    uint64_t rook_blocker_masks[64];
-    uint64_t bishop_blockers_masks[64];
-    magic_bitboard rook_magic_bitboards[64];
-    magic_bitboard bishop_magic_bitboards[64];
-    uint64_t rook_moves[102400];
-    uint64_t bishop_moves[5248];
-    uint64_t rays[64][64];
+    static inline uint64_t king_moves[64];
+    static inline uint64_t knight_moves[64];
+    static inline uint64_t white_pawn_captures[64];
+    static inline uint64_t black_pawn_captures[64];
+    static inline uint64_t rook_blocker_masks[64];
+    static inline uint64_t bishop_blockers_masks[64];
+    static inline magic_bitboard rook_magic_bitboards[64];
+    static inline magic_bitboard bishop_magic_bitboards[64];
+    static inline uint64_t rook_moves[102400];
+    static inline uint64_t bishop_moves[5248];
+    static inline uint64_t rays[64][64];
 
     void precompute_king_moves();
     void precompute_knight_moves();

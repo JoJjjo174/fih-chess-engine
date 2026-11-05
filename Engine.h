@@ -18,7 +18,7 @@ private:
 
 public:
     Engine(MoveGenerator generator);
-    Evaluation find_best_move(Game game, int max_depth);
+    std::vector<Evaluation> find_best_move(Game game, int max_depth);
 };
 
 

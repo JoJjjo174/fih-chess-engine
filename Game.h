@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 
+#include "GameState.h"
 #include "Move.h"
 
 
@@ -25,6 +26,8 @@ public:
     int en_passant;
     uint16_t hmoves_capture_pawn;
     uint16_t turn_number;
+
+    GameState game_state;
 
     Game(
         uint64_t white = 0xffff,
