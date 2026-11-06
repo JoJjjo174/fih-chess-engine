@@ -18,7 +18,7 @@ int main() {
 
     auto start = std::chrono::high_resolution_clock::now();
 
-    std::vector<Evaluation> results = engine.find_best_move(game, 8);
+    Evaluation result = engine.minimax(game, 8, -999999, 999999, game.turn, true);
 
     auto stop = std::chrono::high_resolution_clock::now();
 
@@ -26,13 +26,9 @@ int main() {
         duration_cast<std::chrono::milliseconds>(
             stop - start);
 
-    std::cout << "Move: " << results[0].moves.back().to_uci() << std::endl;
-    std::cout << "Evaluation: " << results[0].eval << std::endl;
+    std::cout << "Move: " << result.moves.back().to_uci() << std::endl;
+    std::cout << "Evaluation: " << result.eval << std::endl;
     std::cout << "Calculated in " << duration << std::endl;
-
-    for (Move move : results[0].moves) {
-        std::cout << move.to_uci() << std::endl;
-    }
 
     return 0;
 }
