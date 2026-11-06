@@ -10,6 +10,7 @@
 enum GameState {
     UNKNOWN=-1,
     ACTIVE,
+    CHECK,
     CHECKMATE,
     DRAW
 };

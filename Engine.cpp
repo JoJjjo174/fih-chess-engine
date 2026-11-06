@@ -8,8 +8,7 @@
 #include <iostream>
 #include <vector>
 
-Engine::Engine(MoveGenerator generator) {
-    this->generator = generator;
+Engine::Engine(MoveGenerator& generator) : generator(generator) {
 }
 
 int Engine::evaluate(Game game) {

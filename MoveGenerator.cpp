@@ -5,8 +5,10 @@
 #include "MoveGenerator.h"
 
 #include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <random>
+#include <fstream>
 
 MoveGenerator::MoveGenerator() {
     precompute_king_moves();
@@ -369,6 +371,43 @@ magic_bitboard MoveGenerator::calculate_magic(int square, bool is_rook, int offs
 }
 
 void MoveGenerator::precompute_rook_moves() {
+    std::filesystem::path magic_bitboard_file_path = std::filesystem::temp_directory_path();
+    magic_bitboard_file_path.append("fih_magic_numbers_rooks.csv");
+
+    if (std::filesystem::exists(magic_bitboard_file_path)) {
+        std::ifstream magic_bitboard_file(magic_bitboard_file_path);
+
+        std::string line;
+        while (std::getline(magic_bitboard_file, line)) {
+            std::vector<std::string> split_line;
+            size_t start = 0;
+            size_t end = line.find(',');
+            while (end != std::string::npos) {
+                split_line.push_back(line.substr(start, end - start));
+                start = end + 1;
+                end = line.find(',', start);
+            }
+            split_line.push_back(line.substr(start));
+
+            int square = std::stoi(split_line[0]);
+            magic_bitboard magic(
+                std::stoull(split_line[1]),
+                std::stoul(split_line[2]),
+                std::stoi(split_line[3])
+            );
+
+            rook_magic_bitboards[square] = magic;
+            uint64_t blockers_mask = rook_blocker_masks[square];
+            for (uint64_t occupancy : generate_all_occupancies(blockers_mask)) {
+                uint64_t move_index = ((occupancy * magic.bitboard) >> (64-magic.relevant_bits)) + magic.offset;
+                uint64_t move = calculate_rook_moves_slow(square, occupancy);
+                rook_moves[move_index] = move;
+            }
+        }
+        magic_bitboard_file.close();
+        return;
+    }
+
     int offset = 0;
     for (int square = 0; square < 64; square++) {
 
@@ -385,9 +424,53 @@ void MoveGenerator::precompute_rook_moves() {
         int size = 1 << std::popcount(blockers_mask);
         offset += size;
     }
+
+    std::ofstream magic_bitboard_file(magic_bitboard_file_path);
+    for (int i = 0; i < 64; i++) {
+        magic_bitboard magic = rook_magic_bitboards[i];
+        magic_bitboard_file << i << ',' << magic.bitboard << ',' << (int)magic.relevant_bits << ',' << magic.offset << std::endl;
+    }
+    magic_bitboard_file.close();
 }
 
 void MoveGenerator::precompute_bishop_moves() {
+    std::filesystem::path magic_bitboard_file_path = std::filesystem::temp_directory_path();
+    magic_bitboard_file_path.append("fih_magic_numbers_bishops.csv");
+
+    if (std::filesystem::exists(magic_bitboard_file_path)) {
+        std::ifstream magic_bitboard_file(magic_bitboard_file_path);
+
+        std::string line;
+        while (std::getline(magic_bitboard_file, line)) {
+            std::vector<std::string> split_line;
+            size_t start = 0;
+            size_t end = line.find(',');
+            while (end != std::string::npos) {
+                split_line.push_back(line.substr(start, end - start));
+                start = end + 1;
+                end = line.find(',', start);
+            }
+            split_line.push_back(line.substr(start));
+
+            int square = std::stoi(split_line[0]);
+            magic_bitboard magic(
+                std::stoull(split_line[1]),
+                std::stoul(split_line[2]),
+                std::stoi(split_line[3])
+            );
+
+            bishop_magic_bitboards[square] = magic;
+            uint64_t blockers_mask = bishop_blockers_masks[square];
+            for (uint64_t occupancy : generate_all_occupancies(blockers_mask)) {
+                uint64_t move_index = ((occupancy * magic.bitboard) >> (64-magic.relevant_bits)) + magic.offset;
+                uint64_t move = calculate_bishop_moves_slow(square, occupancy);
+                bishop_moves[move_index] = move;
+            }
+        }
+        magic_bitboard_file.close();
+        return;
+    }
+
     int offset = 0;
     for (int square = 0; square < 64; square++) {
 
@@ -404,6 +487,13 @@ void MoveGenerator::precompute_bishop_moves() {
         int size = 1 << std::popcount(blockers_mask);
         offset += size;
     }
+
+    std::ofstream magic_bitboard_file(magic_bitboard_file_path);
+    for (int i = 0; i < 64; i++) {
+        magic_bitboard magic = bishop_magic_bitboards[i];
+        magic_bitboard_file << i << ',' << magic.bitboard << ',' << (int)magic.relevant_bits << ',' << magic.offset << std::endl;
+    }
+    magic_bitboard_file.close();
 }
 
 uint64_t MoveGenerator::get_pseudo_legal_king_moves(uint8_t square, Game game) const {
@@ -641,14 +731,16 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
         }
     }
 
-    if (moves.empty()) {
-        if (king_in_check) {
-            game.game_state = CHECKMATE;
-        } else {
-            game.game_state = DRAW;
-        }
-
-    } else {
+    if (king_in_check && moves.empty()) {
+        game.game_state = CHECKMATE;
+    }
+    else if (!king_in_check && moves.empty()) {
+        game.game_state = DRAW;
+    }
+    else if (king_in_check) {
+        game.game_state = CHECK;
+    }
+    else {
         game.game_state = ACTIVE;
     }
 

@@ -11,13 +11,13 @@
 
 class Engine {
 private:
-    MoveGenerator generator;
+    MoveGenerator& generator;
 
     Evaluation minimax(Game game, int depth, int alpha, int beta, bool maximizing);
     int evaluate(Game game);
 
 public:
-    Engine(MoveGenerator generator);
+    Engine(MoveGenerator& generator);
     std::vector<Evaluation> find_best_move(Game game, int max_depth);
 };
 
