@@ -1,6 +1,4 @@
-#include <algorithm>
 #include <chrono>
-#include <cstring>
 #include <filesystem>
 #include <iostream>
 
@@ -8,27 +6,54 @@
 #include "Game.h"
 #include "MoveGenerator.h"
 
+MoveGenerator move_generator;
+Engine engine(move_generator);
+Game game;
+
 int main() {
 
-    MoveGenerator move_generator;
-    Game game = Game::parse_fen("3kn1q1/2p1p3/8/8/3N4/n7/1P6/3RK3 w - - 0 1");
-    Engine engine(move_generator);
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        if (line.empty()) {
+            continue;
+        }
+        std::vector<std::string> arguments;
+        std::istringstream iss(line);
+        std::string token;
+        while (iss >> token) {
+            arguments.push_back(token);
+        }
 
-    std::cout << "Starting calculation..." << std::endl << std::endl;
 
-    auto start = std::chrono::high_resolution_clock::now();
+        if (arguments[0] == "quit") {
+            break;
+        }
+        else if (arguments[0] == "ucinewgame") {
 
-    Evaluation result = engine.minimax(game, 8, -999999, 999999, game.turn, true);
+        }
+        else if (arguments[0] == "isready") {
+            std::cout << "readyok" << std::endl;
+        }
+        else if (arguments[0] == "position") {
+            std::string fen = "";
+            for (int i = 1; i < 7; i++) {
+                if (i != 1) {
+                    fen += ' ';
+                }
+                fen += arguments[i];
+            }
+            game = Game::parse_fen(fen);
+        }
+        else if (arguments[0] == "go") {
+            engine.minimax(game, 8, -999999, 999999, game.turn, true);
+        }
+        else if (arguments[0] == "stop") {
 
-    auto stop = std::chrono::high_resolution_clock::now();
-
-    auto duration =
-        duration_cast<std::chrono::milliseconds>(
-            stop - start);
-
-    std::cout << "Move: " << result.moves.back().to_uci() << std::endl;
-    std::cout << "Evaluation: " << result.eval << std::endl;
-    std::cout << "Calculated in " << duration << std::endl;
+        }
+        else if (arguments[0] == "ponderhit") {
+            
+        }
+    }
 
     return 0;
 }

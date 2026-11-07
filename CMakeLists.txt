@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 4.3)
 project(fih)
 
+
 set(CMAKE_CXX_STANDARD 26)
 
 add_executable(fih main.cpp
@@ -18,3 +19,6 @@ add_executable(fih main.cpp
         Evaluation.h
         GameState.h
 )
+
+target_link_options(fih PRIVATE -static-libgcc -static-libstdc++)
+# libwinpthread-1.dll must be added manually

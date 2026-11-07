@@ -69,5 +69,10 @@ Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maxim
         }
     }
 
+    if (first_layer) {
+        std::reverse(best_evaluation.moves.begin(), best_evaluation.moves.end());
+        std::cout << "bestmove " << best_evaluation.moves[0].to_uci() << " ponder " << best_evaluation.moves[1].to_uci() << std::endl;
+    }
+
     return best_evaluation;
 }
