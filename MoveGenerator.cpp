@@ -566,7 +566,7 @@ uint64_t MoveGenerator::get_pseudo_legal_pawn_moves(uint8_t square, uint64_t own
         (uint64_t)255 << (3*8) :
         (uint64_t)255 << (4*8);
 
-    uint64_t movement = first_push | (second_push & second_push_rank);
+    uint64_t movement = first_push | (second_push & second_push_rank & ~all_pieces);
 
     uint64_t capture_mask = colour ?
         white_pawn_captures[square] :

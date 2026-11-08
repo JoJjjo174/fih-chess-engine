@@ -1,6 +1,7 @@
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <thread>
 
 #include "Engine.h"
 #include "Game.h"
@@ -9,6 +10,7 @@
 MoveGenerator move_generator;
 Engine engine(move_generator);
 Game game;
+std::atomic<bool> interrupt(false);
 
 int main() {
 
@@ -75,11 +77,28 @@ int main() {
         }
 
         else if (arguments[0] == "go") {
-            engine.minimax(game, 8, -999999, 999999, game.turn, true);
+            int depth = 8;
+            if (arguments.size() >= 2) {
+                if (arguments[1] == "depth") {
+                    depth = std::stoi(arguments[2]);
+                }
+                else if (arguments[1] == "infinite") {
+                    // not properly supported yet
+                    depth = 999;
+                }
+                else if (arguments[1] == "movetime") {
+                    //not supported yet
+                    depth = 8;
+                }
+            }
+
+            interrupt = false;
+            std::thread minimax_thread(&Engine::find_best_move,  &engine, std::ref(game), depth, std::ref(interrupt));
+            minimax_thread.detach();
         }
 
         else if (arguments[0] == "stop") {
-
+            interrupt = true;
         }
 
         else if (arguments[0] == "ponderhit") {
