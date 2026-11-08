@@ -44,14 +44,13 @@ public:
         uint16_t hmoves_capture_pawn = 0,
         uint16_t turn_number = 0
     );
-
-    Game clone() const;
-
-    uint64_t get_piece_bitboard(Piece piece) const;
-
-    void apply_move(Move move);
-
     static Game parse_fen(std::string fen);
+
+    char get_piece_char(uint8_t square) const;
+    void print_board();
+    Game clone() const;
+    uint64_t get_piece_bitboard(Piece piece) const;
+    void apply_move(Move move);
 };
 
 

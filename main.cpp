@@ -104,6 +104,10 @@ int main() {
         else if (arguments[0] == "ponderhit") {
             
         }
+
+        else if (arguments[0] == "d") {
+            game.print_board();
+        }
     }
 
     return 0;

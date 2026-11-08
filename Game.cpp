@@ -26,6 +26,62 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     game_state = UNKNOWN;
 }
 
+void Game::print_board() {
+    for (int rank = 7; rank >= 0; rank--) {
+        for (int i = 0; i < 8; i++) {
+            std::cout << "+---";
+        }
+        std::cout << '+' << std::endl;
+
+        for (int file = 0; file < 8; file++) {
+            uint8_t square = 8*rank+file;
+            std::cout << '|';
+            std::cout << ' ' << get_piece_char(square) << ' ';
+
+        }
+        std::cout << "| " << rank+1 << std::endl;
+    }
+    for (int i = 0; i < 8; i++) {
+        std::cout << "+---";
+    }
+    std::cout << '+' << std::endl << "  ";
+    for (char file = 'A'; file <= 'H'; file++) {
+        std::cout << file << "   ";
+    }
+    std::cout << std::endl;
+}
+
+char Game::get_piece_char(uint8_t square) const {
+    uint64_t square_mask = (uint64_t)1 << square;
+    char piece;
+    if (square_mask & pawns) {
+        piece = 'P';
+    }
+    else if (square_mask & rooks) {
+        piece = 'R';
+    }
+    else if (square_mask & knights) {
+        piece = 'N';
+    }
+    else if (square_mask & bishops) {
+        piece = 'B';
+    }
+    else if (square_mask & queens) {
+        piece = 'Q';
+    }
+    else if (square_mask & kings) {
+        piece = 'K';
+    } else {
+        return ' ';
+    }
+
+    if (black & square_mask) {
+        piece += 32;
+    }
+
+    return piece;
+}
+
 uint64_t Game::get_piece_bitboard(Piece piece) const {
     switch (piece) {
         case PAWN:
@@ -156,7 +212,7 @@ void Game::apply_move(const Move move) {
             rooks |= rook_to_mask;
         }
 
-        castling &= ~3 << castling_bit_offset; // clear both castling rights for a colour
+        castling &= ~(3 << castling_bit_offset); // clear both castling rights for a colour
     }
 
     if (move.piece == ROOK) {
