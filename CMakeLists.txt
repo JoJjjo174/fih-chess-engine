@@ -5,6 +5,7 @@ project(fih)
 set(CMAKE_CXX_STANDARD 26)
 
 add_executable(fih main.cpp
+        Piece.h
         Game.cpp
         Game.h
         Game.cpp
@@ -13,7 +14,6 @@ add_executable(fih main.cpp
         MoveGenerator.cpp
         MoveGenerator.h
         magic_bitboard.h
-        Piece.h
         Engine.cpp
         Engine.h
         Evaluation.h

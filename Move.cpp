@@ -6,11 +6,65 @@
 
 #include <iostream>
 
+#include "Game.h"
+
 Move::Move(uint8_t from, uint8_t to, Piece piece, int8_t promotion) {
     this->from = from;
     this->to = to;
     this->piece = piece;
     this->promotion = promotion;
+}
+
+Move Move::from_uci(const std::string& uci, uint64_t pawns, uint64_t rooks, uint64_t knights, uint64_t bishops, uint64_t queens) {
+    const int from_file = uci.at(0) - 'a';
+    const int from_rank = uci.at(1) - '1';
+    const int to_file = uci.at(2) - 'a';
+    const int to_rank = uci.at(3) - '1';
+
+    uint8_t from = from_rank*8+from_file;
+    uint8_t to = to_rank*8+to_file;
+
+    const char promotion_char = uci.size() == 5 ? uci.at(4) : '-';
+    int8_t promotion;
+    switch (promotion_char) {
+        case 'q':
+            promotion = QUEEN;
+            break;
+        case 'n':
+            promotion = KNIGHT;
+            break;
+        case 'r':
+            promotion = ROOK;
+            break;
+        case 'b':
+            promotion = BISHOP;
+            break;
+        default:
+            promotion = -1;
+            break;
+    }
+    Piece move_piece;
+    uint64_t from_mask = (uint64_t)1 << from;
+    if (from_mask & pawns) {
+        move_piece = PAWN;
+    }
+    else if (from_mask & knights) {
+        move_piece = KNIGHT;
+    }
+    else if (from_mask & bishops) {
+        move_piece = BISHOP;
+    }
+    else if (from_mask & rooks) {
+        move_piece = ROOK;
+    }
+    else if (from_mask & queens) {
+        move_piece = QUEEN;
+    }
+    else {
+        move_piece = KING;
+    }
+
+    return {from, to, move_piece, promotion};
 }
 
 char Move::get_promotion_char(int8_t id) {
@@ -23,6 +77,8 @@ char Move::get_promotion_char(int8_t id) {
             return 'r';
         case BISHOP:
             return 'b';
+        default:
+            return '-';
     }
 }
 
