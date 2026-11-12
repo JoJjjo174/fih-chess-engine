@@ -78,22 +78,22 @@ int main() {
 
         else if (arguments[0] == "go") {
             int depth = 8;
+            int time_limit = -1;
             if (arguments.size() >= 2) {
                 if (arguments[1] == "depth") {
                     depth = std::stoi(arguments[2]);
                 }
                 else if (arguments[1] == "infinite") {
-                    // not properly supported yet
                     depth = 999;
                 }
                 else if (arguments[1] == "movetime") {
-                    //not supported yet
-                    depth = 8;
+                    time_limit = std::stoi(arguments[2]);
+                    depth = 999;
                 }
             }
 
             interrupt = false;
-            std::thread minimax_thread(&Engine::find_best_move,  &engine, std::ref(game), depth, std::ref(interrupt));
+            std::thread minimax_thread(&Engine::find_best_move,  &engine, std::ref(game), depth, std::ref(interrupt), time_limit);
             minimax_thread.detach();
         }
 

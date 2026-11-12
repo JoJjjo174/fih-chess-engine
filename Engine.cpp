@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <future>
 #include <iostream>
+#include <thread>
 #include <vector>
 
 Engine::Engine(MoveGenerator& generator) : generator(generator) {
@@ -73,7 +75,7 @@ Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maxim
     return best_evaluation;
 }
 
-Evaluation Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt) {
+Evaluation Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, int time_limit) {
     int alpha = -999999;
     int beta = 999999;
     bool maximizing = game.turn;
@@ -89,19 +91,39 @@ Evaluation Engine::find_best_move(Game game, int depth, std::atomic<bool>& inter
         return Evaluation(game.turn ? -100000-depth : 100000+depth, {});
     }
 
-    Evaluation best_evaluation = Evaluation(maximizing ? -999999 : 999999, {});
-
-    for (Move move : moves) {
+    std::future<Evaluation> minimax_results[moves.size()];
+    for (int i = 0; i < moves.size(); i++) {
+        Move move = moves[i];
         Game new_game = game.clone();
         new_game.apply_move(move);
-        Evaluation evaluation = minimax(new_game, depth-1, alpha, beta, !maximizing, interrupt);
+        minimax_results[i] = std::async(
+            std::launch::async,
+            &Engine::minimax,
+            this,
+            std::ref(new_game),
+            depth-1,
+            alpha,
+            beta,
+            !maximizing,
+            std::ref(interrupt)
+        );
+    }
+
+    if (time_limit != -1) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(time_limit));
+        interrupt = true;
+    }
+
+    Evaluation best_evaluation = Evaluation(maximizing ? -999999 : 999999, {});
+    for (int i = 0; i < moves.size(); i++) {
+        Evaluation evaluation = minimax_results[i].get();
+        Move move = moves[i];
 
         if (maximizing) {
             if (evaluation.eval > best_evaluation.eval) {
                 best_evaluation = evaluation;
                 best_evaluation.moves.push_back(move);
             }
-            alpha = std::max(alpha, evaluation.eval);
         }
 
         else {
@@ -109,16 +131,12 @@ Evaluation Engine::find_best_move(Game game, int depth, std::atomic<bool>& inter
                 best_evaluation = evaluation;
                 best_evaluation.moves.push_back(move);
             }
-            beta = std::min(beta, evaluation.eval);
-        }
-
-        if (beta <= alpha || interrupt) {
-            break;
         }
     }
 
     std::reverse(best_evaluation.moves.begin(), best_evaluation.moves.end());
     std::cout << "bestmove " << best_evaluation.moves[0].to_uci() << " ponder " << best_evaluation.moves[1].to_uci() << std::endl;
+    std::cout << best_evaluation.moves.size() << std::endl;
 
     return best_evaluation;
 }

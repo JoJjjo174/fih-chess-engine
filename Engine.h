@@ -19,7 +19,7 @@ private:
 
 public:
     Engine(MoveGenerator& generator);
-    Evaluation find_best_move(Game game, int depth, std::atomic<bool>& interrupt);
+    Evaluation find_best_move(Game game, int depth, std::atomic<bool> &interrupt, int time_limit=-1);
 
 };
 
