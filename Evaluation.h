@@ -12,5 +12,5 @@
 
 struct Evaluation {
     int eval;
-    std::vector<Move> moves;
+    Move move;
 };

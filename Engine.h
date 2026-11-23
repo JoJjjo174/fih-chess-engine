@@ -9,17 +9,20 @@
 #include "Evaluation.h"
 #include "Game.h"
 #include "MoveGenerator.h"
+#include "TranspositionEntry.h"
 
 
 class Engine {
 private:
     MoveGenerator& generator;
+    static inline TranspositionEntry transposition_table[16777216]; // 2^24 Entries * 32 Bytes per Entry = 512 Megabytes
     int evaluate(Game game);
-    Evaluation minimax(Game game, int depth, int alpha, int beta, bool maximizing, std::atomic<bool>& interrupt);
+
+    int minimax(Game game, int depth, int alpha, int beta, bool maximizing, std::atomic<bool> &interrupt);
 
 public:
     Engine(MoveGenerator& generator);
-    Evaluation find_best_move(Game game, int depth, std::atomic<bool> &interrupt, int time_limit=-1);
+    void find_best_move(Game game, int depth, std::atomic<bool> &interrupt, int time_limit=-1);
 
 };
 

@@ -8,7 +8,7 @@
 
 #endif //FIH_MAGIC_BITBOARD_H
 
-struct magic_bitboard {
+struct MagicBitboard {
     uint64_t bitboard;
     uint8_t relevant_bits;
     int offset;

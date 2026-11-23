@@ -13,11 +13,13 @@ add_executable(fih main.cpp
         Move.h
         MoveGenerator.cpp
         MoveGenerator.h
-        magic_bitboard.h
+        MagicBitboard.h
         Engine.cpp
         Engine.h
         Evaluation.h
         GameState.h
+        TranspositionEntry.h
+        TTFlag.h
 )
 
 target_link_options(fih PRIVATE -static-libgcc -static-libstdc++)

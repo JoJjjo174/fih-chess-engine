@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "Game.h"
-#include "magic_bitboard.h"
+#include "MagicBitboard.h"
 #include "Move.h"
 
 
@@ -19,8 +19,8 @@ private:
     static inline uint64_t black_pawn_captures[64];
     static inline uint64_t rook_blocker_masks[64];
     static inline uint64_t bishop_blockers_masks[64];
-    static inline magic_bitboard rook_magic_bitboards[64];
-    static inline magic_bitboard bishop_magic_bitboards[64];
+    static inline MagicBitboard rook_magic_bitboards[64];
+    static inline MagicBitboard bishop_magic_bitboards[64];
     static inline uint64_t rook_moves[102400];
     static inline uint64_t bishop_moves[5248];
     static inline uint64_t rays[64][64];
@@ -37,7 +37,7 @@ private:
     std::vector<uint64_t> generate_all_occupancies(uint64_t mask);
     uint64_t calculate_rook_moves_slow(uint8_t square, uint64_t blockers);
     uint64_t calculate_bishop_moves_slow(uint8_t square, uint64_t blockers);
-    magic_bitboard calculate_magic(int square, bool is_rook, int offset);
+    MagicBitboard calculate_magic(int square, bool is_rook, int offset);
 
     uint64_t get_pseudo_legal_king_moves(uint8_t square, Game game) const;
     uint64_t get_pseudo_legal_knight_moves(uint8_t square, uint64_t blockers) const;

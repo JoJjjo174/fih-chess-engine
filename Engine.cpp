@@ -32,39 +32,57 @@ int Engine::evaluate(Game game) {
     return white - black;
 }
 
-Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, std::atomic<bool>& interrupt) {
+int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, std::atomic<bool> &interrupt) {
+    uint64_t hash = game.get_zobrist_hash();
+    TranspositionEntry& entry = transposition_table[hash & ((1<<24)-1)];
+
+    if (entry.hash == hash && entry.depth >= depth) {
+        if (entry.flag == EXACT) {
+            return entry.evaluation;
+        }
+        if (entry.flag == LOWERBOUND && entry.evaluation >= beta) {
+            return entry.evaluation;
+        }
+        if (entry.flag == UPPERBOUND && entry.evaluation <= alpha) {
+            return entry.evaluation;
+        }
+    }
+
     if (depth == 0 || interrupt) {
-        return Evaluation(evaluate(game), {});
+        return evaluate(game);
     }
     std::vector<Move> moves = generator.generate_moves(game);
     if (game.game_state == DRAW) {
-        return Evaluation(0, {});
+        return 0;
     }
     if (game.game_state == CHECKMATE) {
-        return Evaluation(game.turn ? -100000-depth : 100000+depth, {});
+        return game.turn ? -100000-depth : 100000+depth;
     }
 
-    Evaluation best_evaluation = Evaluation(maximizing ? -999999 : 999999, {});
+    int original_alpha = alpha;
+    int original_beta = beta;
+    int best_evaluation = maximizing ? -999999 : 999999;
+    Move best_move(64,64,EMPTY,-1);
 
     for (Move move : moves) {
         Game new_game = game.clone();
         new_game.apply_move(move);
-        Evaluation evaluation = minimax(new_game, depth-1, alpha, beta, !maximizing, interrupt);
+        int evaluation = minimax(new_game, depth-1, alpha, beta, !maximizing, interrupt);
 
         if (maximizing) {
-            if (evaluation.eval > best_evaluation.eval) {
+            if (evaluation > best_evaluation) {
                 best_evaluation = evaluation;
-                best_evaluation.moves.push_back(move);
+                best_move = move;
             }
-            alpha = std::max(alpha, evaluation.eval);
+            alpha = std::max(alpha, evaluation);
         }
 
         else {
-            if (evaluation.eval < best_evaluation.eval) {
+            if (evaluation < best_evaluation) {
                 best_evaluation = evaluation;
-                best_evaluation.moves.push_back(move);
+                best_move = move;
             }
-            beta = std::min(beta, evaluation.eval);
+            beta = std::min(beta, evaluation);
         }
 
         if (beta <= alpha) {
@@ -72,26 +90,37 @@ Evaluation Engine::minimax(Game game, int depth, int alpha, int beta, bool maxim
         }
     }
 
+    TTFlag flag;
+    if (best_evaluation <= original_alpha) {
+        flag = UPPERBOUND;
+    } else if (best_evaluation >= original_beta) {
+        flag = LOWERBOUND;
+    } else {
+        flag = EXACT;
+    }
+    entry.hash = hash;
+    entry.evaluation = best_evaluation;
+    entry.depth = depth;
+    entry.best_move = best_move;
+    entry.flag = flag;
+
     return best_evaluation;
 }
 
-Evaluation Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, int time_limit) {
+void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, int time_limit) {
     int alpha = -999999;
     int beta = 999999;
     bool maximizing = game.turn;
 
     if (depth == 0) {
-        return Evaluation(evaluate(game), {});
+        return;
     }
     std::vector<Move> moves = generator.generate_moves(game);
-    if (game.game_state == DRAW) {
-        return Evaluation(0, {});
-    }
-    if (game.game_state == CHECKMATE) {
-        return Evaluation(game.turn ? -100000-depth : 100000+depth, {});
+    if (game.game_state == DRAW || game.game_state == CHECKMATE) {
+        return;
     }
 
-    std::future<Evaluation> minimax_results[moves.size()];
+    std::future<int> minimax_results[moves.size()];
     for (int i = 0; i < moves.size(); i++) {
         Move move = moves[i];
         Game new_game = game.clone();
@@ -114,29 +143,19 @@ Evaluation Engine::find_best_move(Game game, int depth, std::atomic<bool>& inter
         interrupt = true;
     }
 
-    Evaluation best_evaluation = Evaluation(maximizing ? -999999 : 999999, {});
+    Evaluation best_evaluation = Evaluation(maximizing ? -999999 : 999999, Move(64,64,EMPTY,-1));
     for (int i = 0; i < moves.size(); i++) {
-        Evaluation evaluation = minimax_results[i].get();
+        int evaluation = minimax_results[i].get();
         Move move = moves[i];
 
-        if (maximizing) {
-            if (evaluation.eval > best_evaluation.eval) {
-                best_evaluation = evaluation;
-                best_evaluation.moves.push_back(move);
-            }
+        if (maximizing && evaluation > best_evaluation.eval) {
+            best_evaluation = Evaluation(evaluation, move);
         }
 
-        else {
-            if (evaluation.eval < best_evaluation.eval) {
-                best_evaluation = evaluation;
-                best_evaluation.moves.push_back(move);
-            }
+        else if (evaluation < best_evaluation.eval) {
+            best_evaluation = Evaluation(evaluation, move);
         }
     }
 
-    std::reverse(best_evaluation.moves.begin(), best_evaluation.moves.end());
-    std::cout << "bestmove " << best_evaluation.moves[0].to_uci() << " ponder " << best_evaluation.moves[1].to_uci() << std::endl;
-    std::cout << best_evaluation.moves.size() << std::endl;
-
-    return best_evaluation;
+    std::cout << "bestmove " << best_evaluation.move.to_uci() << std::endl;// << " ponder " << best_evaluation.moves[1].to_uci() << std::endl;
 }
