@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <iterator>
+#include <random>
 #include <sstream>
 #include <vector>
 
@@ -24,6 +25,16 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     this->hmoves_capture_pawn = hmoves_capture_pawn;
     this->turn_number = turn_number;
     game_state = UNKNOWN;
+}
+
+void Game::initialize_zobrist_keys() {
+    std::random_device rd;
+    std::mt19937_64 gen(42);
+    std::uniform_int_distribution<uint64_t> distrib;
+
+    for (int i = 0; i < 793; i++) {
+        zobrist_keys[i] = distrib(gen);
+    }
 }
 
 void Game::print_board() {
@@ -252,6 +263,38 @@ void Game::apply_move(const Move move) {
 Game Game::clone() const {
     Game new_game(white, black, pawns, bishops, knights, rooks, queens, kings, turn, castling, en_passant, hmoves_capture_pawn, turn_number);
     return new_game;
+}
+
+uint64_t Game::get_zobrist_hash() {
+    uint64_t hash = 0;
+
+    for (Piece piece : {PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING}) {
+        uint64_t bitboard = get_piece_bitboard(piece);
+
+        while (bitboard != 0) {
+            uint8_t square = std::countr_zero(bitboard);
+            uint64_t square_bitboard = (uint64_t)1 << square;
+            bool colour = square_bitboard & white;
+            int key_index =
+                square*12
+                + piece
+                + (colour ? 0 : 6);
+
+            hash ^= zobrist_keys[key_index];
+
+            bitboard &= bitboard-1;
+        }
+    }
+    if (!turn) {
+        hash ^= zobrist_keys[768];
+    }
+    if (en_passant != -1) {
+        int file = en_passant % 8;
+        hash ^= zobrist_keys[769+file];
+    }
+    hash ^= zobrist_keys[777+castling];
+
+    return hash;
 }
 
 Game Game::parse_fen(std::string fen) {

@@ -26,6 +26,7 @@ public:
     int en_passant;
     uint16_t hmoves_capture_pawn;
     uint16_t turn_number;
+    static inline uint64_t zobrist_keys[793];
 
     GameState game_state;
 
@@ -36,8 +37,8 @@ public:
         uint64_t bishops = 0x2400000000000024,
         uint64_t knights = 0x4200000000000042,
         uint64_t rooks = 0x8100000000000081,
-        uint64_t queens = 0x1000000000000010,
-        uint64_t kings = 0x800000000000008,
+        uint64_t queens = 0x800000000000008,
+        uint64_t kings = 0x1000000000000010,
         bool turn = true,
         uint8_t castling = 0b1111,
         int en_passant = -1,
@@ -45,12 +46,14 @@ public:
         uint16_t turn_number = 0
     );
     static Game parse_fen(std::string fen);
+    static void initialize_zobrist_keys();
 
     char get_piece_char(uint8_t square) const;
     void print_board();
     Game clone() const;
     uint64_t get_piece_bitboard(Piece piece) const;
     void apply_move(Move move);
+    uint64_t get_zobrist_hash();
 };
 
 

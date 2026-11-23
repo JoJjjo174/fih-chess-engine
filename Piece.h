@@ -8,6 +8,7 @@
 #endif //FIH_PIECE_H
 
 enum Piece {
+    EMPTY=-1,
     PAWN,
     BISHOP,
     KNIGHT,

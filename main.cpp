@@ -13,6 +13,7 @@ Game game;
 std::atomic<bool> interrupt(false);
 
 int main() {
+    Game::initialize_zobrist_keys();
 
     std::string line;
     while (std::getline(std::cin, line)) {
@@ -107,6 +108,10 @@ int main() {
 
         else if (arguments[0] == "d") {
             game.print_board();
+        }
+
+        else if (arguments[0] == "hash") {
+            std::cout << std::format("{:x}", game.get_zobrist_hash()) << std::endl;
         }
     }
 
