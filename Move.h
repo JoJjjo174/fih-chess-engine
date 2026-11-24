@@ -19,10 +19,12 @@ public:
     uint8_t to;
     Piece piece;
     int8_t promotion;
+    uint16_t score;
 
-    Move(uint8_t from, uint8_t to, Piece piece, int8_t promotion=-1);
+    Move(uint8_t from, uint8_t to, Piece piece, int8_t promotion=-1, uint16_t score=0);
     static Move from_uci(const std::string &uci, uint64_t pawns, uint64_t rooks, uint64_t knights, uint64_t bishops, uint64_t queens);
     std::string to_uci();
+    bool equals(Move other_move) const;
 };
 
 

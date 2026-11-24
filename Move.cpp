@@ -8,11 +8,20 @@
 
 #include "Game.h"
 
-Move::Move(uint8_t from, uint8_t to, Piece piece, int8_t promotion) {
+Move::Move(uint8_t from, uint8_t to, Piece piece, int8_t promotion, uint16_t score) {
     this->from = from;
     this->to = to;
     this->piece = piece;
     this->promotion = promotion;
+    this->score = score;
+}
+
+bool Move::equals(Move other_move) const {
+    // !!! only works between two valid moves in the same position (because piece isn't compared)
+    return
+        from == other_move.from &&
+        to == other_move.to &&
+        promotion == other_move.promotion;
 }
 
 Move Move::from_uci(const std::string& uci, uint64_t pawns, uint64_t rooks, uint64_t knights, uint64_t bishops, uint64_t queens) {

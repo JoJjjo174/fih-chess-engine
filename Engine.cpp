@@ -35,11 +35,28 @@ int Engine::evaluate(Game game) {
     return white - black;
 }
 
+void Engine::sort_moves(std::vector<Move> &moves, Move predicted_best_move) {
+    if (predicted_best_move.from < 64) {
+        for (Move& move : moves) {
+            if (move.equals(predicted_best_move)) {
+                move.score += 4000;
+                break;
+            }
+        }
+    }
+
+    std::ranges::sort(moves, [] (const Move& move1, const Move& move2) {
+       return move2.score < move1.score;
+    });
+}
+
 int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, std::atomic<bool> &interrupt) {
     uint64_t hash = game.get_zobrist_hash();
     TranspositionEntry& entry = transposition_table[hash & ((1<<24)-1)];
+    Move predicted_best_move = Move(64,64,EMPTY,-1);
 
     if (entry.hash == hash && entry.depth >= depth) {
+        predicted_best_move = entry.best_move;
         if (entry.flag == EXACT) {
             return entry.evaluation;
         }
@@ -66,6 +83,7 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
     int original_beta = beta;
     int best_evaluation = maximizing ? -999999 : 999999;
     Move best_move(64,64,EMPTY,-1);
+    sort_moves(moves, predicted_best_move);
 
     for (Move move : moves) {
         Game new_game = game.clone();
@@ -162,3 +180,7 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
 
     std::cout << "bestmove " << best_evaluation.move.to_uci() << std::endl;// << " ponder " << best_evaluation.moves[1].to_uci() << std::endl;
 }
+
+/*
+ *Not returning the same move every time and taking different amount of time. (Bug in transposition table?)
+*/

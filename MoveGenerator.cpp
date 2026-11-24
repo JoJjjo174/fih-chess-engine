@@ -636,10 +636,11 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
     uint64_t check_block_mask = ~0;
     uint64_t pinning_masks[64];
     memset(pinning_masks, 0xff, sizeof(pinning_masks));
+
+    uint64_t own_bitboard = game.turn ? game.white : game.black;
+    uint64_t opponent_bitboard = game.turn ? game.black : game.white;
     for (Piece piece : {KING, PAWN, KNIGHT, BISHOP, ROOK, QUEEN}) {
-        uint64_t colour_bitboard = game.turn ?
-            game.white : game.black;
-        uint64_t piece_bitboard = game.get_piece_bitboard(piece) & colour_bitboard;
+        uint64_t piece_bitboard = game.get_piece_bitboard(piece) & own_bitboard;
 
         while (piece_bitboard != 0) {
             uint8_t from_square = std::countr_zero(piece_bitboard);
@@ -647,36 +648,46 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
             while (piece_moves != 0) {
                 uint8_t to_square = std::countr_zero(piece_moves);
+                uint64_t to_square_mask = (uint64_t)1 << to_square;
+
+                uint16_t move_score = 10;
+                if (to_square_mask & opponent_bitboard) {
+                    move_score+=100;
+                }
 
                 switch (piece) {
                     case KING: {
+                        move_score -= 10;
                         if (!get_attackers(game, to_square, !game.turn, true)) {
-                            Move move(from_square, to_square, piece, -1);
+                            Move move(from_square, to_square, piece, -1, move_score);
                             moves.push_back(move);
                         }
                         break;
                     }
 
                     case PAWN: {
-                        uint64_t to_square_mask = (uint64_t)1 << to_square;
                         uint64_t promotion_rank = game.turn ?
                             (uint64_t)255 << (7*8) :
                             (uint64_t)255 << (0*8);
 
                         if (to_square_mask & promotion_rank) {
-                            for (Piece promotion_piece : {QUEEN, KNIGHT, ROOK, BISHOP}) {
-                                Move move(from_square, to_square, piece, promotion_piece);
+                            Piece promotion_pieces[] = {QUEEN, KNIGHT, ROOK, BISHOP};
+                            int promotion_scores[] = {2000, 95, 50, 50};
+
+                            for (int i = 0; i < 4; i++) {
+                                Move move(from_square, to_square, piece, promotion_pieces[i], move_score+promotion_scores[i]);
                                 moves.push_back(move);
                             }
+
                         } else {
-                            Move move(from_square, to_square, piece, -1);
+                            Move move(from_square, to_square, piece, -1, move_score);
                             moves.push_back(move);
                         }
                         break;
                     }
 
                     default: {
-                        Move move(from_square, to_square, piece, -1);
+                        Move move(from_square, to_square, piece, -1, move_score);
                         moves.push_back(move);
                         break;
                     }
@@ -700,24 +711,23 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
                     return moves;
                 }
 
-                uint64_t opponent = game.turn ? game.black : game.white;
-                uint64_t opponent_sliders = opponent & (game.bishops | game.rooks | game.queens);
+                uint64_t opponent_sliders = opponent_bitboard & (game.bishops | game.rooks | game.queens);
                 if (game.en_passant != -1) {
                     uint64_t en_passant_rank = game.turn ?
                         (uint64_t)255 << (4*8) : (uint64_t)255 << (3*8);
 
-                    if (en_passant_rank & game.kings & colour_bitboard) {
-                        opponent &= game.turn ?
+                    if (en_passant_rank & game.kings & own_bitboard) {
+                        opponent_bitboard &= game.turn ?
                             ~((uint64_t)1 << (game.en_passant-8)) : ~((uint64_t)1 << (game.en_passant+8));
                     }
                 }
 
-                uint64_t potential_slider_attackers = get_potential_sliding_attackers(from_square, opponent, opponent_sliders);
+                uint64_t potential_slider_attackers = get_potential_sliding_attackers(from_square, opponent_bitboard, opponent_sliders);
                 while (potential_slider_attackers != 0) {
                     uint8_t potential_attacker_square = std::countr_zero(potential_slider_attackers);
 
                     uint64_t pin_ray = rays[from_square][potential_attacker_square];
-                    uint64_t potential_pinned_pieces = colour_bitboard & pin_ray;
+                    uint64_t potential_pinned_pieces = own_bitboard & pin_ray;
                     if (std::popcount(potential_pinned_pieces) == 1) {
                         uint8_t pinned_piece_index = std::countr_zero(potential_pinned_pieces);
                         pinning_masks[pinned_piece_index] = pin_ray;
@@ -746,3 +756,17 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
 
     return moves;
 }
+
+/*
+ * Every move (except King moves): +10 Score
+ * Capture: +100
+ * Promotion:
+ *  Queen: +2000
+ *  Knight: +95
+ *  Rook, Bishop: +50
+ * Transposition Table best move: +4000
+ *
+ * Planned:
+ *  Check: +1000
+ *  Capture score different depending on value
+*/
