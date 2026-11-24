@@ -12,6 +12,9 @@
 #include <vector>
 
 Engine::Engine(MoveGenerator& generator) : generator(generator) {
+    if (transposition_table.empty()) {
+        transposition_table.resize(16777216);
+    }
 }
 
 int Engine::evaluate(Game game) {
