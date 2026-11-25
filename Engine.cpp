@@ -154,40 +154,41 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
         return;
     }
 
-    std::future<int> minimax_results[moves.size()];
-    for (int i = 0; i < moves.size(); i++) {
-        Move move = moves[i];
-        Game new_game = game.clone();
-        new_game.apply_move(move);
-        minimax_results[i] = std::async(
-            std::launch::async,
-            &Engine::minimax,
-            this,
-            std::move(new_game),
-            depth-1,
-            alpha,
-            beta,
-            !maximizing,
-            std::ref(interrupt)
-        );
-    }
-
-    if (time_limit != -1) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(time_limit));
-        interrupt = true;
-    }
-
     Evaluation best_evaluation = Evaluation(maximizing ? -999999 : 999999, Move(64,64,EMPTY,-1));
-    for (int i = 0; i < moves.size(); i++) {
-        int evaluation = minimax_results[i].get();
-        Move move = moves[i];
-
-        if (maximizing && evaluation > best_evaluation.eval) {
-            best_evaluation = Evaluation(evaluation, move);
+    for (int current_depth = 1; current_depth <= depth; current_depth++) {
+        std::future<int> minimax_results[moves.size()];
+        for (int i = 0; i < moves.size(); i++) {
+            Move move = moves[i];
+            Game new_game = game.clone();
+            new_game.apply_move(move);
+            minimax_results[i] = std::async(
+                std::launch::async,
+                &Engine::minimax,
+                this,
+                new_game,
+                current_depth-1,
+                alpha,
+                beta,
+                !maximizing,
+                std::ref(interrupt)
+            );
         }
 
-        else if (!maximizing && evaluation < best_evaluation.eval) {
-            best_evaluation = Evaluation(evaluation, move);
+        Evaluation current_best_evaluation = Evaluation(maximizing ? -999999 : 999999, Move(64,64,EMPTY,-1));
+        for (int i = 0; i < moves.size(); i++) {
+            int evaluation = minimax_results[i].get();
+            Move move = moves[i];
+
+            if (!interrupt && ((maximizing && evaluation > current_best_evaluation.eval) || (!maximizing && evaluation < current_best_evaluation.eval))) {
+                current_best_evaluation = Evaluation(evaluation, move);
+            }
+        }
+
+        if (!interrupt) {
+            best_evaluation = current_best_evaluation;
+            std::cout << "info depth " << current_depth << " score cp " << (maximizing ? best_evaluation.eval : best_evaluation.eval*-1) << " pv " << best_evaluation.move.to_uci() << std::endl;
+        } else {
+            break;
         }
     }
 
