@@ -53,9 +53,11 @@ private:
     uint64_t get_attackers(Game game, uint8_t square, bool attacker_colour, bool ignore_king = false) const;
     uint64_t get_potential_sliding_attackers(uint8_t square, uint64_t opponent, uint64_t opponent_sliders) const;
 
+    static GameState get_game_state(bool moves_empty, bool in_check);
+
 public:
     MoveGenerator();
-    std::vector<Move> generate_moves(Game game) const;
+    std::vector<Move> generate_moves(Game& game) const;
 };
 
 

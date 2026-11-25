@@ -45,7 +45,7 @@ void Engine::sort_moves(std::vector<Move> &moves, uint8_t predicted_best_move_in
     });
 }
 
-int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, std::atomic<bool> &interrupt) {
+int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, int ply, std::atomic<bool> &interrupt) {
     uint64_t hash = game.get_zobrist_hash();
     TranspositionEntry entry;
     {
@@ -57,14 +57,22 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
 
     if (entry.hash == hash && entry.depth >= depth) {
         predicted_best_move_index = entry.best_move_index;
+
+        int corrected_entry_evaluation = entry.evaluation;
+        if (corrected_entry_evaluation >= 100000) {
+            corrected_entry_evaluation -= ply;
+        } else if (corrected_entry_evaluation <= -100000) {
+            corrected_entry_evaluation += ply;
+        }
+
         if (entry.flag == EXACT) {
-            return entry.evaluation;
+            return corrected_entry_evaluation;
         }
-        if (entry.flag == LOWERBOUND && entry.evaluation >= beta) {
-            return entry.evaluation;
+        if (entry.flag == LOWERBOUND && corrected_entry_evaluation >= beta) {
+            return corrected_entry_evaluation;
         }
-        if (entry.flag == UPPERBOUND && entry.evaluation <= alpha) {
-            return entry.evaluation;
+        if (entry.flag == UPPERBOUND && corrected_entry_evaluation <= alpha) {
+            return corrected_entry_evaluation;
         }
     }
 
@@ -79,7 +87,7 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
         return 0;
     }
     if (game.game_state == CHECKMATE) {
-        return game.turn ? -100000-depth : 100000+depth;
+        return game.turn ? -101000+ply : 101000-ply;
     }
 
     int original_alpha = alpha;
@@ -92,7 +100,7 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
     for (Move move : moves) {
         Game new_game = game.clone();
         new_game.apply_move(move);
-        int evaluation = minimax(new_game, depth-1, alpha, beta, !maximizing, interrupt);
+        int evaluation = minimax(new_game, depth-1, alpha, beta, !maximizing, ply+1, interrupt);
 
         if (maximizing) {
             if (evaluation > best_evaluation) {
@@ -128,8 +136,16 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
     } else {
         flag = EXACT;
     }
+
+    int tt_evaluation = best_evaluation;
+    if (tt_evaluation >= 100000) {
+        tt_evaluation+=ply;
+    } else if (tt_evaluation <= -100000) {
+        tt_evaluation-=ply;
+    }
+
     entry.hash = hash;
-    entry.evaluation = best_evaluation;
+    entry.evaluation = tt_evaluation;
     entry.depth = depth;
     entry.best_move_index = best_move_index;
     entry.flag = flag;
@@ -170,6 +186,7 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
                 alpha,
                 beta,
                 !maximizing,
+                1,
                 std::ref(interrupt)
             );
         }

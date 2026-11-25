@@ -628,7 +628,7 @@ uint64_t MoveGenerator::get_pseudo_legal_moves(Game game, Piece piece, uint8_t s
     return 0;
 }
 
-std::vector<Move> MoveGenerator::generate_moves(Game game) const {
+std::vector<Move> MoveGenerator::generate_moves(Game& game) const {
     std::vector<Move> moves;
 
     bool king_in_check = false;
@@ -708,6 +708,7 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
                     }
                 } else if (std::popcount(king_attackers) > 1) {
                     king_in_check = true;
+                    game.game_state = get_game_state(moves.empty(), king_in_check);
                     return moves;
                 }
 
@@ -741,20 +742,23 @@ std::vector<Move> MoveGenerator::generate_moves(Game game) const {
         }
     }
 
-    if (king_in_check && moves.empty()) {
-        game.game_state = CHECKMATE;
+    game.game_state = get_game_state(moves.empty(), king_in_check);
+    return moves;
+}
+
+GameState MoveGenerator::get_game_state(bool moves_empty, bool in_check) {
+    if (in_check && moves_empty) {
+        return CHECKMATE;
     }
-    else if (!king_in_check && moves.empty()) {
-        game.game_state = DRAW;
+    else if (!in_check && moves_empty) {
+        return DRAW;
     }
-    else if (king_in_check) {
-        game.game_state = CHECK;
+    else if (in_check) {
+        return CHECK;
     }
     else {
-        game.game_state = ACTIVE;
+        return ACTIVE;
     }
-
-    return moves;
 }
 
 /*
