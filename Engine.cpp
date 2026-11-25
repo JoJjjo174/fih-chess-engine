@@ -35,14 +35,9 @@ int Engine::evaluate(Game game) {
     return white - black;
 }
 
-void Engine::sort_moves(std::vector<Move> &moves, Move predicted_best_move) {
-    if (predicted_best_move.from < 64) {
-        for (Move& move : moves) {
-            if (move.equals(predicted_best_move)) {
-                move.score += 4000;
-                break;
-            }
-        }
+void Engine::sort_moves(std::vector<Move> &moves, uint8_t predicted_best_move_index) {
+    if (predicted_best_move_index != 255) {
+        moves[predicted_best_move_index].score += 4000;
     }
 
     std::ranges::sort(moves, [] (const Move& move1, const Move& move2) {
@@ -58,10 +53,10 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
         entry = transposition_table[hash & ((1<<25)-1)];
     }
 
-    Move predicted_best_move = Move(64,64,EMPTY,-1);
+    uint8_t predicted_best_move_index = 255;
 
     if (entry.hash == hash && entry.depth >= depth) {
-        predicted_best_move = entry.best_move;
+        predicted_best_move_index = entry.best_move_index;
         if (entry.flag == EXACT) {
             return entry.evaluation;
         }
@@ -90,9 +85,10 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
     int original_alpha = alpha;
     int original_beta = beta;
     int best_evaluation = maximizing ? -999999 : 999999;
-    Move best_move(64,64,EMPTY,-1);
-    sort_moves(moves, predicted_best_move);
+    uint8_t best_move_index = 255;
+    sort_moves(moves, predicted_best_move_index);
 
+    int move_index = 0;
     for (Move move : moves) {
         Game new_game = game.clone();
         new_game.apply_move(move);
@@ -101,7 +97,7 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
         if (maximizing) {
             if (evaluation > best_evaluation) {
                 best_evaluation = evaluation;
-                best_move = move;
+                best_move_index = move_index;
             }
             alpha = std::max(alpha, evaluation);
         }
@@ -109,7 +105,7 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
         else {
             if (evaluation < best_evaluation) {
                 best_evaluation = evaluation;
-                best_move = move;
+                best_move_index = move_index;
             }
             beta = std::min(beta, evaluation);
         }
@@ -121,6 +117,7 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
         if (beta <= alpha) {
             break;
         }
+        move_index++;
     }
 
     TTFlag flag;
@@ -134,7 +131,7 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
     entry.hash = hash;
     entry.evaluation = best_evaluation;
     entry.depth = depth;
-    entry.best_move = best_move;
+    entry.best_move_index = best_move_index;
     entry.flag = flag;
     {
         std::lock_guard<std::mutex> lock(transposition_mutex);
