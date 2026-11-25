@@ -15,7 +15,8 @@
 class Engine {
 private:
     MoveGenerator& generator;
-    static inline std::vector<TranspositionEntry> transposition_table; // 2^24 Entries * 32 Bytes per Entry = 512 Megabytes
+    static inline std::vector<TranspositionEntry> transposition_table; // 2^25 Entries * 32 Bytes per Entry = 1 Gigabyte
+    std::mutex transposition_mutex;
 
     void sort_moves(std::vector<Move>& moves, Move predicted_best_move);
     int evaluate(Game game);

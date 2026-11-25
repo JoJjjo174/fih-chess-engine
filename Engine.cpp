@@ -13,7 +13,7 @@
 
 Engine::Engine(MoveGenerator& generator) : generator(generator) {
     if (transposition_table.empty()) {
-        transposition_table.resize(16777216);
+        transposition_table.resize(33554432);
     }
 }
 
@@ -52,7 +52,12 @@ void Engine::sort_moves(std::vector<Move> &moves, Move predicted_best_move) {
 
 int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, std::atomic<bool> &interrupt) {
     uint64_t hash = game.get_zobrist_hash();
-    TranspositionEntry& entry = transposition_table[hash & ((1<<24)-1)];
+    TranspositionEntry entry;
+    {
+        std::lock_guard<std::mutex> lock(transposition_mutex);
+        entry = transposition_table[hash & ((1<<25)-1)];
+    }
+
     Move predicted_best_move = Move(64,64,EMPTY,-1);
 
     if (entry.hash == hash && entry.depth >= depth) {
@@ -68,7 +73,10 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
         }
     }
 
-    if (depth == 0 || interrupt) {
+    if (interrupt) {
+        return 0;
+    }
+    if (depth == 0) {
         return evaluate(game);
     }
     std::vector<Move> moves = generator.generate_moves(game);
@@ -106,6 +114,10 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
             beta = std::min(beta, evaluation);
         }
 
+        if (interrupt) {
+            return 0;
+        }
+
         if (beta <= alpha) {
             break;
         }
@@ -124,6 +136,10 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
     entry.depth = depth;
     entry.best_move = best_move;
     entry.flag = flag;
+    {
+        std::lock_guard<std::mutex> lock(transposition_mutex);
+        transposition_table[hash & ((1<<25)-1)] = entry;
+    }
 
     return best_evaluation;
 }
@@ -150,7 +166,7 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
             std::launch::async,
             &Engine::minimax,
             this,
-            std::ref(new_game),
+            std::move(new_game),
             depth-1,
             alpha,
             beta,
@@ -173,14 +189,10 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
             best_evaluation = Evaluation(evaluation, move);
         }
 
-        else if (evaluation < best_evaluation.eval) {
+        else if (!maximizing && evaluation < best_evaluation.eval) {
             best_evaluation = Evaluation(evaluation, move);
         }
     }
 
     std::cout << "bestmove " << best_evaluation.move.to_uci() << std::endl;// << " ponder " << best_evaluation.moves[1].to_uci() << std::endl;
 }
-
-/*
- *Not returning the same move every time and taking different amount of time. (Bug in transposition table?)
-*/
