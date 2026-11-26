@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <future>
 #include <iostream>
 #include <thread>
@@ -203,11 +204,25 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
 
         if (!interrupt) {
             best_evaluation = current_best_evaluation;
-            std::cout << "info depth " << current_depth << " score cp " << (maximizing ? best_evaluation.eval : best_evaluation.eval*-1) << " pv " << best_evaluation.move.to_uci() << std::endl;
+            print_info(current_depth, maximizing, best_evaluation);
         } else {
             break;
         }
     }
 
     std::cout << "bestmove " << best_evaluation.move.to_uci() << std::endl;// << " ponder " << best_evaluation.moves[1].to_uci() << std::endl;
+}
+
+void Engine::print_info(int depth, bool turn, Evaluation evaluation) const {
+    bool mate = false;
+    if (abs(evaluation.eval) > 100000) {
+        mate = true;
+        if (evaluation.eval > 100000) {
+            evaluation.eval = 101000 - evaluation.eval;
+        } else {
+            evaluation.eval = -(evaluation.eval + 101000);
+        }
+        evaluation.eval = std::ceil((float)evaluation.eval/(float)2);
+    }
+    std::cout << "info depth " << depth << " score " << (mate ? "mate " : "cp ") << (turn ? evaluation.eval : -evaluation.eval) << " pv " << evaluation.move.to_uci() << std::endl;
 }
