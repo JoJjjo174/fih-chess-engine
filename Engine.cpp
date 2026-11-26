@@ -171,6 +171,14 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
         return;
     }
 
+    if (time_limit > 0) {
+        std::thread timer_thread([&interrupt, time_limit]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds(time_limit));
+            interrupt = true;
+        });
+        timer_thread.detach();
+    }
+
     Evaluation best_evaluation = Evaluation(maximizing ? -999999 : 999999, Move(64,64,EMPTY,-1));
     for (int current_depth = 1; current_depth <= depth; current_depth++) {
         std::future<int> minimax_results[moves.size()];

@@ -22,6 +22,7 @@ private:
     int evaluate(Game game);
     int minimax(Game game, int depth, int alpha, int beta, bool maximizing, int ply, std::atomic<bool> &interrupt);
     void print_info(int depth, bool turn, Evaluation evaluation) const;
+    void start_timer(std::atomic<bool> &interrupt, int time);
 
 public:
     Engine(MoveGenerator& generator);
