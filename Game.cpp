@@ -27,6 +27,32 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     this->turn_number = turn_number;
     game_state = UNKNOWN;
 
+    initialize_piece_array();
+    initialize_zobrist_hash();
+}
+
+Game::Game(uint64_t zobrist_hash, uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uint64_t knights, uint64_t rooks, uint64_t queens, uint64_t kings, bool turn, uint8_t castling, int en_passant, uint16_t hmoves_capture_pawn, uint16_t turn_number) {
+    piece_bitboards[PAWN] = pawns;
+    piece_bitboards[BISHOP] = bishops;
+    piece_bitboards[KNIGHT] = knights;
+    piece_bitboards[ROOK] = rooks;
+    piece_bitboards[QUEEN] = queens;
+    piece_bitboards[KING] = kings;
+
+    this->white = white;
+    this->black = black;
+    this->turn = turn;
+    this->castling = castling;
+    this->en_passant = en_passant;
+    this->hmoves_capture_pawn = hmoves_capture_pawn;
+    this->turn_number = turn_number;
+    game_state = UNKNOWN;
+    this->zobrist_hash = zobrist_hash;
+
+    initialize_piece_array();
+}
+
+void Game::initialize_piece_array() {
     for (int i = 0; i < 64; i++) {
         pieces[i] = EMPTY;
     }
@@ -45,6 +71,33 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     }
 }
 
+void Game::initialize_zobrist_hash() {
+    for (uint8_t square = 0; square < 64; square++) {
+        Piece piece = pieces[square];
+        if (piece==EMPTY) {
+            continue;
+        }
+        bool colour = piece_colours[square];
+
+        int key_index = get_piece_zobrist_index(square, piece, colour);
+
+        zobrist_hash ^= zobrist_keys[key_index];
+    }
+
+    if (!turn) {
+        zobrist_hash ^= zobrist_keys[768];
+    }
+    if (en_passant != -1) {
+        int file = en_passant % 8;
+        zobrist_hash ^= zobrist_keys[769+file];
+    }
+    zobrist_hash ^= zobrist_keys[777+castling];
+}
+
+int Game::get_piece_zobrist_index(uint8_t square, Piece piece, bool colour) const {
+    return square*12 + piece + (colour ? 0 : 6);
+}
+
 uint64_t Game::get_piece_bitboard(Piece piece) const {
     return piece_bitboards[piece];
 }
@@ -54,20 +107,24 @@ void Game::removePiece(uint8_t square) {
     bool colour = piece_colours[square];
     uint64_t square_bitboard = (uint64_t)1 << square;
     uint64_t& colour_bitboard = colour ? white : black;
+    int zobrist_index = get_piece_zobrist_index(square, piece, colour);
 
     piece_bitboards[piece] &= ~square_bitboard;
     colour_bitboard &= ~square_bitboard;
     pieces[square] = EMPTY;
+    zobrist_hash ^= zobrist_keys[zobrist_index];
 }
 
 void Game::setPiece(uint8_t square, Piece piece, bool colour) {
     uint64_t square_bitboard = (uint64_t)1 << square;
     uint64_t& colour_bitboard = colour ? white : black;
+    int zobrist_index = get_piece_zobrist_index(square, piece, colour);
 
     piece_bitboards[piece] |= square_bitboard;
     colour_bitboard |= square_bitboard;
     pieces[square] = piece;
     piece_colours[square] = colour;
+    zobrist_hash ^= zobrist_keys[zobrist_index];
 }
 
 void Game::initialize_zobrist_keys() {
@@ -169,6 +226,7 @@ void Game::apply_move(const Move move) {
     setPiece(move.to, to_piece, turn);
 
     if (!capture && move.piece == KING) {
+        zobrist_hash ^= zobrist_keys[777+castling];
         uint8_t queenside_castle_square = turn ? 2 : 58;
         uint8_t kingside_castle_square = turn ? 6 : 62;
 
@@ -197,6 +255,7 @@ void Game::apply_move(const Move move) {
         }
 
         castling &= ~(3 << castling_bit_offset); // clear both castling rights for a colour
+        zobrist_hash ^= zobrist_keys[777+castling];
     }
 
     if (move.piece == ROOK) {
@@ -206,13 +265,21 @@ void Game::apply_move(const Move move) {
                 128 : 9223372036854775808;
 
         if (from_mask & queenside_rook_mask) {
+            zobrist_hash ^= zobrist_keys[777+castling];
+
             uint8_t castling_bit_offset = turn ? 2 : 0;
             castling &= ~(1 << castling_bit_offset);
+
+            zobrist_hash ^= zobrist_keys[777+castling];
         }
 
         else if (from_mask & kingside_rook_mask) {
+            zobrist_hash ^= zobrist_keys[777+castling];
+
             uint8_t castling_bit_offset = turn ? 2 : 0;
             castling &= ~(1 << (castling_bit_offset+1));
+
+            zobrist_hash ^= zobrist_keys[777+castling];
         }
     }
 
@@ -231,6 +298,7 @@ void Game::apply_move(const Move move) {
     }
 
     game_state = UNKNOWN;
+    zobrist_hash ^= zobrist_keys[768];
 }
 
 Game Game::clone() const {
@@ -248,39 +316,12 @@ Game Game::clone() const {
         hmoves_capture_pawn,
         turn_number
     );
+    new_game.zobrist_hash = zobrist_hash;
     return new_game;
 }
 
 uint64_t Game::get_zobrist_hash() {
-    uint64_t hash = 0;
-
-    for (Piece piece : {PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING}) {
-        uint64_t bitboard = piece_bitboards[piece];
-
-        while (bitboard != 0) {
-            uint8_t square = std::countr_zero(bitboard);
-            uint64_t square_bitboard = (uint64_t)1 << square;
-            bool colour = square_bitboard & white;
-            int key_index =
-                square*12
-                + piece
-                + (colour ? 0 : 6);
-
-            hash ^= zobrist_keys[key_index];
-
-            bitboard &= bitboard-1;
-        }
-    }
-    if (!turn) {
-        hash ^= zobrist_keys[768];
-    }
-    if (en_passant != -1) {
-        int file = en_passant % 8;
-        hash ^= zobrist_keys[769+file];
-    }
-    hash ^= zobrist_keys[777+castling];
-
-    return hash;
+    return zobrist_hash;
 }
 
 Game Game::parse_fen(std::string fen) {
@@ -293,7 +334,7 @@ Game Game::parse_fen(std::string fen) {
     }
 
     if (parts.size() != 6) {
-        return NULL;
+        return {};
     }
 
     // -------------- Parse pieces --------------
@@ -312,7 +353,7 @@ Game Game::parse_fen(std::string fen) {
     ranks.push_back(ranks_string.substr(start));
 
     if (ranks.size() != 8) {
-        return NULL;
+        return {};
     }
 
     uint64_t white = 0;
@@ -358,7 +399,7 @@ Game Game::parse_fen(std::string fen) {
                     kings |= (uint64_t)1 << bit_position;
                     break;
                 default:
-                    return NULL;
+                    return {};
             }
 
             if (piece_char >= 65 && piece_char <= 90) {
@@ -400,7 +441,7 @@ Game Game::parse_fen(std::string fen) {
                 break;
 
             default:
-                return NULL;
+                return {};
         }
     }
 

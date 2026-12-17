@@ -16,6 +16,11 @@ private:
     Piece pieces[64];
     bool piece_colours[64];
     uint64_t piece_bitboards[6];
+    uint64_t zobrist_hash;
+
+    void initialize_piece_array();
+    void initialize_zobrist_hash();
+    int get_piece_zobrist_index(uint8_t square, Piece piece, bool colour) const;
 
 public:
     uint64_t white;
@@ -30,6 +35,22 @@ public:
     GameState game_state;
 
     Game(
+        uint64_t white = 0xffff,
+        uint64_t black = 0xffff000000000000,
+        uint64_t pawns = 0xff00000000ff00,
+        uint64_t bishops = 0x2400000000000024,
+        uint64_t knights = 0x4200000000000042,
+        uint64_t rooks = 0x8100000000000081,
+        uint64_t queens = 0x800000000000008,
+        uint64_t kings = 0x1000000000000010,
+        bool turn = true,
+        uint8_t castling = 0b1111,
+        int en_passant = -1,
+        uint16_t hmoves_capture_pawn = 0,
+        uint16_t turn_number = 0
+    );
+    Game(
+        uint64_t zobrist_hash,
         uint64_t white = 0xffff,
         uint64_t black = 0xffff000000000000,
         uint64_t pawns = 0xff00000000ff00,
