@@ -69,7 +69,7 @@ int main() {
             if (arguments.size() > continue_index+1) {
                 if (arguments[continue_index] == "moves") {
                     for (int i = continue_index+1; i < arguments.size(); i++) {
-                        Move move = Move::from_uci(arguments[i], game.pawns, game.rooks, game.knights, game.bishops, game.queens);
+                        Move move = Move::from_uci(arguments[i], game.get_piece_bitboard(PAWN), game.get_piece_bitboard(ROOK), game.get_piece_bitboard(KNIGHT), game.get_piece_bitboard(BISHOP), game.get_piece_bitboard(QUEEN));
                         game.apply_move(move);
                     }
                 }

@@ -12,15 +12,12 @@
 
 
 class Game {
+private:
+    uint64_t piece_bitboards[6];
+
 public:
     uint64_t white;
     uint64_t black;
-    uint64_t pawns;
-    uint64_t bishops;
-    uint64_t knights;
-    uint64_t rooks;
-    uint64_t queens;
-    uint64_t kings;
     bool turn;
     uint8_t castling;
     int en_passant;
@@ -49,9 +46,9 @@ public:
     static void initialize_zobrist_keys();
 
     char get_piece_char(uint8_t square) const;
+    uint64_t get_piece_bitboard(Piece piece) const;
     void print_board();
     Game clone() const;
-    uint64_t get_piece_bitboard(Piece piece) const;
     void apply_move(Move move);
     uint64_t get_zobrist_hash();
 };

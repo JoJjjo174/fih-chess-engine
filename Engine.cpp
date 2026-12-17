@@ -20,18 +20,18 @@ Engine::Engine(MoveGenerator& generator) : generator(generator) {
 
 int Engine::evaluate(Game game) {
     int white =
-        std::popcount(game.pawns & game.white) * 100 +
-        std::popcount(game.knights & game.white) * 300 +
-        std::popcount(game.bishops & game.white) * 300 +
-        std::popcount(game.rooks & game.white) * 500 +
-        std::popcount(game.queens & game.white) * 900;
+        std::popcount(game.get_piece_bitboard(PAWN) & game.white) * 100 +
+        std::popcount(game.get_piece_bitboard(KNIGHT) & game.white) * 300 +
+        std::popcount(game.get_piece_bitboard(BISHOP) & game.white) * 300 +
+        std::popcount(game.get_piece_bitboard(ROOK) & game.white) * 500 +
+        std::popcount(game.get_piece_bitboard(QUEEN) & game.white) * 900;
 
     int black =
-        std::popcount(game.pawns & game.black) * 100 +
-        std::popcount(game.knights & game.black) * 300 +
-        std::popcount(game.bishops & game.black) * 300 +
-        std::popcount(game.rooks & game.black) * 500 +
-        std::popcount(game.queens & game.black) * 900;
+        std::popcount(game.get_piece_bitboard(PAWN) & game.black) * 100 +
+        std::popcount(game.get_piece_bitboard(KNIGHT) & game.black) * 300 +
+        std::popcount(game.get_piece_bitboard(BISHOP) & game.black) * 300 +
+        std::popcount(game.get_piece_bitboard(ROOK) & game.black) * 500 +
+        std::popcount(game.get_piece_bitboard(QUEEN) & game.black) * 900;
 
     return white - black;
 }

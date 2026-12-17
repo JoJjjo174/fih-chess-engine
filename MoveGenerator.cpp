@@ -45,30 +45,30 @@ uint64_t MoveGenerator::get_attackers(Game game, uint8_t square, bool attacker_c
         uint64_t own_pieces = !attacker_colour ?
             game.white : game.black;
 
-        remove_king_bitboard = ~(own_pieces & game.kings);
+        remove_king_bitboard = ~(own_pieces & game.get_piece_bitboard(KING));
     }
 
     uint64_t attacker_bitboard = 0;
 
-    attacker_bitboard |= knight_moves[square] & (colour_bitboard & game.knights);
-    attacker_bitboard |= king_moves[square] & (colour_bitboard & game.kings);
+    attacker_bitboard |= knight_moves[square] & (colour_bitboard & game.get_piece_bitboard(KNIGHT));
+    attacker_bitboard |= king_moves[square] & (colour_bitboard & game.get_piece_bitboard(KING));
 
     uint64_t pawn_locations = attacker_colour ?
         black_pawn_captures[square] : white_pawn_captures[square];
-    attacker_bitboard |= pawn_locations & (colour_bitboard & game.pawns);
+    attacker_bitboard |= pawn_locations & (colour_bitboard & game.get_piece_bitboard(PAWN));
 
 
     uint64_t relevant_blockers_rooks = (game.white | game.black) & rook_blocker_masks[square] & remove_king_bitboard;
     MagicBitboard rook_magic = rook_magic_bitboards[square];
     uint64_t rook_key = ((relevant_blockers_rooks * rook_magic.bitboard) >> (64 - rook_magic.relevant_bits)) + rook_magic.offset;
     uint64_t rook_locations = rook_moves[rook_key];
-    attacker_bitboard |= rook_locations & (colour_bitboard & (game.rooks | game.queens));
+    attacker_bitboard |= rook_locations & (colour_bitboard & (game.get_piece_bitboard(ROOK) | game.get_piece_bitboard(QUEEN)));
 
     uint64_t relevant_blockers_bishops = (game.white | game.black) & bishop_blockers_masks[square] & remove_king_bitboard;
     MagicBitboard bishop_magic = bishop_magic_bitboards[square];
     uint64_t bishop_key = ((relevant_blockers_bishops * bishop_magic.bitboard) >> (64 - bishop_magic.relevant_bits)) + bishop_magic.offset;
     uint64_t bishop_locations = bishop_moves[bishop_key];
-    attacker_bitboard |= bishop_locations & (colour_bitboard & (game.bishops | game.queens));
+    attacker_bitboard |= bishop_locations & (colour_bitboard & (game.get_piece_bitboard(BISHOP) | game.get_piece_bitboard(QUEEN)));
 
     return attacker_bitboard;
 }
@@ -712,12 +712,12 @@ std::vector<Move> MoveGenerator::generate_moves(Game& game) const {
                     return moves;
                 }
 
-                uint64_t opponent_sliders = opponent_bitboard & (game.bishops | game.rooks | game.queens);
+                uint64_t opponent_sliders = opponent_bitboard & (game.get_piece_bitboard(BISHOP) | game.get_piece_bitboard(ROOK) | game.get_piece_bitboard(QUEEN));
                 if (game.en_passant != -1) {
                     uint64_t en_passant_rank = game.turn ?
                         (uint64_t)255 << (4*8) : (uint64_t)255 << (3*8);
 
-                    if (en_passant_rank & game.kings & own_bitboard) {
+                    if (en_passant_rank & game.get_piece_bitboard(KING) & own_bitboard) {
                         opponent_bitboard &= game.turn ?
                             ~((uint64_t)1 << (game.en_passant-8)) : ~((uint64_t)1 << (game.en_passant+8));
                     }

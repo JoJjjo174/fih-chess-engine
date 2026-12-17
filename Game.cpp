@@ -11,20 +11,25 @@
 #include <vector>
 
 Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uint64_t knights, uint64_t rooks, uint64_t queens, uint64_t kings, bool turn, uint8_t castling, int en_passant, uint16_t hmoves_capture_pawn, uint16_t turn_number) {
+    piece_bitboards[PAWN] = pawns;
+    piece_bitboards[BISHOP] = bishops;
+    piece_bitboards[KNIGHT] = knights;
+    piece_bitboards[ROOK] = rooks;
+    piece_bitboards[QUEEN] = queens;
+    piece_bitboards[KING] = kings;
+
     this->white = white;
     this->black = black;
-    this->pawns = pawns;
-    this->bishops = bishops;
-    this->knights = knights;
-    this->rooks = rooks;
-    this->queens = queens;
-    this->kings = kings;
     this->turn = turn;
     this->castling = castling;
     this->en_passant = en_passant;
     this->hmoves_capture_pawn = hmoves_capture_pawn;
     this->turn_number = turn_number;
     game_state = UNKNOWN;
+}
+
+uint64_t Game::get_piece_bitboard(Piece piece) const {
+    return piece_bitboards[piece];
 }
 
 void Game::initialize_zobrist_keys() {
@@ -65,22 +70,22 @@ void Game::print_board() {
 char Game::get_piece_char(uint8_t square) const {
     uint64_t square_mask = (uint64_t)1 << square;
     char piece;
-    if (square_mask & pawns) {
+    if (square_mask & piece_bitboards[PAWN]) {
         piece = 'P';
     }
-    else if (square_mask & rooks) {
+    else if (square_mask & piece_bitboards[ROOK]) {
         piece = 'R';
     }
-    else if (square_mask & knights) {
+    else if (square_mask & piece_bitboards[KNIGHT]) {
         piece = 'N';
     }
-    else if (square_mask & bishops) {
+    else if (square_mask & piece_bitboards[BISHOP]) {
         piece = 'B';
     }
-    else if (square_mask & queens) {
+    else if (square_mask & piece_bitboards[QUEEN]) {
         piece = 'Q';
     }
-    else if (square_mask & kings) {
+    else if (square_mask & piece_bitboards[KING]) {
         piece = 'K';
     } else {
         return ' ';
@@ -91,24 +96,6 @@ char Game::get_piece_char(uint8_t square) const {
     }
 
     return piece;
-}
-
-uint64_t Game::get_piece_bitboard(Piece piece) const {
-    switch (piece) {
-        case PAWN:
-            return pawns;
-        case KNIGHT:
-            return knights;
-        case BISHOP:
-            return bishops;
-        case ROOK:
-            return rooks;
-        case QUEEN:
-            return queens;
-        case KING:
-            return kings;
-    }
-    return 0;
 }
 
 void Game::apply_move(const Move move) {
@@ -126,22 +113,22 @@ void Game::apply_move(const Move move) {
 
     switch (move.piece) {
         case PAWN:
-            pawns &= ~from_mask;
+            piece_bitboards[PAWN] &= ~from_mask;
             break;
         case BISHOP:
-            bishops &= ~from_mask;
+            piece_bitboards[BISHOP] &= ~from_mask;
             break;
         case KNIGHT:
-            knights &= ~from_mask;
+            piece_bitboards[KNIGHT] &= ~from_mask;
             break;
         case ROOK:
-            rooks &= ~from_mask;
+            piece_bitboards[ROOK] &= ~from_mask;
             break;
         case QUEEN:
-            queens &= ~from_mask;
+            piece_bitboards[QUEEN] &= ~from_mask;
             break;
         case KING:
-            kings &= ~from_mask;
+            piece_bitboards[KING] &= ~from_mask;
             break;
     }
 
@@ -150,11 +137,11 @@ void Game::apply_move(const Move move) {
         capture = true;
 
         opponent &= ~to_mask;
-        pawns &= ~to_mask;
-        bishops &= ~to_mask;
-        knights &= ~to_mask;
-        rooks &= ~to_mask;
-        queens &= ~to_mask;
+        piece_bitboards[PAWN] &= ~to_mask;
+        piece_bitboards[BISHOP] &= ~to_mask;
+        piece_bitboards[KNIGHT] &= ~to_mask;
+        piece_bitboards[ROOK] &= ~to_mask;
+        piece_bitboards[QUEEN] &= ~to_mask;
     }
 
     else if ((move.piece == PAWN) && (move.to == en_passant)) {
@@ -164,7 +151,7 @@ void Game::apply_move(const Move move) {
             to_mask >> 8 : to_mask << 8;
 
         opponent &= ~en_passant_mask;
-        pawns &= ~en_passant_mask;
+        piece_bitboards[PAWN] &= ~en_passant_mask;
     }
 
     Piece to_piece = move.promotion == -1 ?
@@ -172,22 +159,22 @@ void Game::apply_move(const Move move) {
 
     switch (to_piece) {
         case PAWN:
-            pawns |= to_mask;
+            piece_bitboards[PAWN] |= to_mask;
             break;
         case BISHOP:
-            bishops |= to_mask;
+            piece_bitboards[BISHOP] |= to_mask;
             break;
         case KNIGHT:
-            knights |= to_mask;
+            piece_bitboards[KNIGHT] |= to_mask;
             break;
         case ROOK:
-            rooks |= to_mask;
+            piece_bitboards[ROOK] |= to_mask;
             break;
         case QUEEN:
-            queens |= to_mask;
+            piece_bitboards[QUEEN] |= to_mask;
             break;
         case KING:
-            kings |= to_mask;
+            piece_bitboards[KING] |= to_mask;
             break;
     }
 
@@ -203,24 +190,24 @@ void Game::apply_move(const Move move) {
             uint64_t rook_mask = turn ?
                 1 : 72057594037927936;
             own &= ~rook_mask;
-            rooks &= ~rook_mask;
+            piece_bitboards[ROOK] &= ~rook_mask;
 
             uint64_t rook_to_mask = turn ?
                 8 : 576460752303423488;
             own |= rook_to_mask;
-            rooks |= rook_to_mask;
+            piece_bitboards[ROOK] |= rook_to_mask;
         }
 
         else if (kingside_castle_right && (to_mask & kingside_castle_square)) {
             uint64_t rook_mask = turn ?
                 128 : 9223372036854775808;
             own &= ~rook_mask;
-            rooks &= ~rook_mask;
+            piece_bitboards[ROOK] &= ~rook_mask;
 
             uint64_t rook_to_mask = turn ?
                 32 : 2305843009213693952;
             own |= rook_to_mask;
-            rooks |= rook_to_mask;
+            piece_bitboards[ROOK] |= rook_to_mask;
         }
 
         castling &= ~(3 << castling_bit_offset); // clear both castling rights for a colour
@@ -261,7 +248,20 @@ void Game::apply_move(const Move move) {
 }
 
 Game Game::clone() const {
-    Game new_game(white, black, pawns, bishops, knights, rooks, queens, kings, turn, castling, en_passant, hmoves_capture_pawn, turn_number);
+    Game new_game(white,
+        black,
+        piece_bitboards[PAWN],
+        piece_bitboards[BISHOP],
+        piece_bitboards[KNIGHT],
+        piece_bitboards[ROOK],
+        piece_bitboards[QUEEN],
+        piece_bitboards[KING],
+        turn,
+        castling,
+        en_passant,
+        hmoves_capture_pawn,
+        turn_number
+    );
     return new_game;
 }
 
@@ -269,7 +269,7 @@ uint64_t Game::get_zobrist_hash() {
     uint64_t hash = 0;
 
     for (Piece piece : {PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING}) {
-        uint64_t bitboard = get_piece_bitboard(piece);
+        uint64_t bitboard = piece_bitboards[piece];
 
         while (bitboard != 0) {
             uint8_t square = std::countr_zero(bitboard);
@@ -298,8 +298,8 @@ uint64_t Game::get_zobrist_hash() {
 }
 
 Game Game::parse_fen(std::string fen) {
-    std::vector<std::string> parts; // Vektor ist wie eine Liste
-    std::istringstream iss(fen);    // Klasse zum processen von Strings
+    std::vector<std::string> parts;
+    std::istringstream iss(fen);
     std::string token;
 
     while (iss >> token) {
