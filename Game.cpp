@@ -26,10 +26,48 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     this->hmoves_capture_pawn = hmoves_capture_pawn;
     this->turn_number = turn_number;
     game_state = UNKNOWN;
+
+    for (int i = 0; i < 64; i++) {
+        pieces[i] = EMPTY;
+    }
+    for (Piece piece : {PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING}) {
+        uint64_t bitboard = piece_bitboards[piece];
+        while (bitboard != 0) {
+            uint8_t square = std::countr_zero(bitboard);
+            uint64_t square_bitboard = (uint64_t)1 << square;
+            bool colour = square_bitboard & white;
+
+            pieces[square] = piece;
+            piece_colours[square] = colour;
+
+            bitboard &= bitboard-1;
+        }
+    }
 }
 
 uint64_t Game::get_piece_bitboard(Piece piece) const {
     return piece_bitboards[piece];
+}
+
+void Game::removePiece(uint8_t square) {
+    Piece piece = pieces[square];
+    bool colour = piece_colours[square];
+    uint64_t square_bitboard = (uint64_t)1 << square;
+    uint64_t& colour_bitboard = colour ? white : black;
+
+    piece_bitboards[piece] &= ~square_bitboard;
+    colour_bitboard &= ~square_bitboard;
+    pieces[square] = EMPTY;
+}
+
+void Game::setPiece(uint8_t square, Piece piece, bool colour) {
+    uint64_t square_bitboard = (uint64_t)1 << square;
+    uint64_t& colour_bitboard = colour ? white : black;
+
+    piece_bitboards[piece] |= square_bitboard;
+    colour_bitboard |= square_bitboard;
+    pieces[square] = piece;
+    piece_colours[square] = colour;
 }
 
 void Game::initialize_zobrist_keys() {
@@ -108,40 +146,12 @@ void Game::apply_move(const Move move) {
     uint64_t& opponent = turn ?
         black : white;
 
-    own &= ~from_mask;
-    own |= to_mask;
-
-    switch (move.piece) {
-        case PAWN:
-            piece_bitboards[PAWN] &= ~from_mask;
-            break;
-        case BISHOP:
-            piece_bitboards[BISHOP] &= ~from_mask;
-            break;
-        case KNIGHT:
-            piece_bitboards[KNIGHT] &= ~from_mask;
-            break;
-        case ROOK:
-            piece_bitboards[ROOK] &= ~from_mask;
-            break;
-        case QUEEN:
-            piece_bitboards[QUEEN] &= ~from_mask;
-            break;
-        case KING:
-            piece_bitboards[KING] &= ~from_mask;
-            break;
-    }
+    removePiece(move.from);
 
     bool capture = false;
     if (to_mask & opponent) {
         capture = true;
-
-        opponent &= ~to_mask;
-        piece_bitboards[PAWN] &= ~to_mask;
-        piece_bitboards[BISHOP] &= ~to_mask;
-        piece_bitboards[KNIGHT] &= ~to_mask;
-        piece_bitboards[ROOK] &= ~to_mask;
-        piece_bitboards[QUEEN] &= ~to_mask;
+        removePiece(move.to);
     }
 
     else if ((move.piece == PAWN) && (move.to == en_passant)) {
@@ -156,58 +166,34 @@ void Game::apply_move(const Move move) {
 
     Piece to_piece = move.promotion == -1 ?
         move.piece : (Piece)move.promotion;
-
-    switch (to_piece) {
-        case PAWN:
-            piece_bitboards[PAWN] |= to_mask;
-            break;
-        case BISHOP:
-            piece_bitboards[BISHOP] |= to_mask;
-            break;
-        case KNIGHT:
-            piece_bitboards[KNIGHT] |= to_mask;
-            break;
-        case ROOK:
-            piece_bitboards[ROOK] |= to_mask;
-            break;
-        case QUEEN:
-            piece_bitboards[QUEEN] |= to_mask;
-            break;
-        case KING:
-            piece_bitboards[KING] |= to_mask;
-            break;
-    }
+    setPiece(move.to, to_piece, turn);
 
     if (!capture && move.piece == KING) {
-        uint64_t queenside_castle_square = turn ? 4 : 288230376151711744;
-        uint64_t kingside_castle_square = turn ? 64 : 4611686018427387904;
+        uint8_t queenside_castle_square = turn ? 2 : 58;
+        uint8_t kingside_castle_square = turn ? 6 : 62;
 
         uint8_t castling_bit_offset = turn ? 2 : 0;
         bool queenside_castle_right = castling & (1 << castling_bit_offset);
         bool kingside_castle_right = castling & (1 << (castling_bit_offset+1));
 
-        if (queenside_castle_right && (to_mask & queenside_castle_square)) {
-            uint64_t rook_mask = turn ?
-                1 : 72057594037927936;
-            own &= ~rook_mask;
-            piece_bitboards[ROOK] &= ~rook_mask;
+        if (queenside_castle_right && move.to == queenside_castle_square) {
+            uint64_t rook_from_square = turn ?
+                0 : 56;
+            removePiece(rook_from_square);
 
-            uint64_t rook_to_mask = turn ?
-                8 : 576460752303423488;
-            own |= rook_to_mask;
-            piece_bitboards[ROOK] |= rook_to_mask;
+            uint64_t rook_to_square = turn ?
+                3 : 59;
+            setPiece(rook_to_square, ROOK, turn);
         }
 
-        else if (kingside_castle_right && (to_mask & kingside_castle_square)) {
-            uint64_t rook_mask = turn ?
-                128 : 9223372036854775808;
-            own &= ~rook_mask;
-            piece_bitboards[ROOK] &= ~rook_mask;
+        else if (kingside_castle_right && move.to == kingside_castle_square) {
+            uint64_t rook_from_square = turn ?
+                7 : 63;
+            removePiece(rook_from_square);
 
-            uint64_t rook_to_mask = turn ?
-                32 : 2305843009213693952;
-            own |= rook_to_mask;
-            piece_bitboards[ROOK] |= rook_to_mask;
+            uint64_t rook_to_square = turn ?
+                5 : 61;
+            setPiece(rook_to_square, ROOK, turn);
         }
 
         castling &= ~(3 << castling_bit_offset); // clear both castling rights for a colour

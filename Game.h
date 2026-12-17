@@ -13,6 +13,8 @@
 
 class Game {
 private:
+    Piece pieces[64];
+    bool piece_colours[64];
     uint64_t piece_bitboards[6];
 
 public:
@@ -51,6 +53,9 @@ public:
     Game clone() const;
     void apply_move(Move move);
     uint64_t get_zobrist_hash();
+
+    void removePiece(uint8_t square);
+    void setPiece(uint8_t square, Piece piece, bool colour);
 };
 
 
