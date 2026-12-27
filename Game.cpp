@@ -204,9 +204,6 @@ void Game::apply_move(const Move move) {
     uint64_t from_mask = (uint64_t)1 << move.from;
     uint64_t to_mask = (uint64_t)1 << move.to;
 
-    uint64_t& own = turn ?
-        white : black;
-
     uint64_t& opponent = turn ?
         black : white;
 
@@ -222,19 +219,25 @@ void Game::apply_move(const Move move) {
     else if ((move.piece == PAWN) && (move.to == en_passant)) {
         capture = true;
 
-        uint64_t en_passant_mask = turn ?
-            to_mask >> 8 : to_mask << 8;
-
-        opponent &= ~en_passant_mask;
-        piece_bitboards[PAWN] &= ~en_passant_mask;
+        uint8_t en_passant_square = turn ?
+            move.to - 8 : move.to + 8;
+        removePiece(en_passant_square);
     }
 
     Piece to_piece = move.promotion == -1 ?
         move.piece : (Piece)move.promotion;
     setPiece(move.to, to_piece, turn);
 
-    if (!capture && move.piece == KING) {
+    if (move.piece == KING) {
         zobrist_hash ^= zobrist_keys[777+castling];
+
+        uint8_t castling_bit_offset = turn ? 2 : 0;
+        castling &= ~(3 << castling_bit_offset); // clear both castling rights for a colour
+
+        zobrist_hash ^= zobrist_keys[777+castling];
+    }
+
+    if (!capture && move.piece == KING) {
         uint8_t queenside_castle_square = turn ? 2 : 58;
         uint8_t kingside_castle_square = turn ? 6 : 62;
 
@@ -261,9 +264,6 @@ void Game::apply_move(const Move move) {
                 5 : 61;
             setPiece(rook_to_square, ROOK, turn);
         }
-
-        castling &= ~(3 << castling_bit_offset); // clear both castling rights for a colour
-        zobrist_hash ^= zobrist_keys[777+castling];
     }
 
     if (move.piece == ROOK) {
@@ -300,20 +300,53 @@ void Game::apply_move(const Move move) {
             65280 : 71776119061217280;
 
         if ((from_mask & double_push_from_rank) && (to_mask & double_push_to_rank)) {
-            int old_en_passant_file = en_passant % 8;
-            zobrist_hash ^= zobrist_keys[769+old_en_passant_file];
+            if (en_passant != -1) {
+                int old_en_passant_file = en_passant % 8;
+                zobrist_hash ^= zobrist_keys[769+old_en_passant_file];
+            }
 
             en_passant = turn ?
                 move.from + 8 : move.from - 8;
 
-            int new_en_passant_file = en_passant & 8;
+            int new_en_passant_file = en_passant % 8;
             zobrist_hash ^= zobrist_keys[769+new_en_passant_file];
+
+        } else if (en_passant != -1) {
+            int en_passant_file = en_passant % 8;
+            zobrist_hash ^= zobrist_keys[769+en_passant_file];
+            en_passant = -1;
         }
 
     } else if (en_passant != -1) {
         int en_passant_file = en_passant % 8;
         zobrist_hash ^= zobrist_keys[769+en_passant_file];
         en_passant = -1;
+    }
+
+    if (capture) {
+        // Remove possible castling right
+        switch (move.to) {
+            case 0:
+                zobrist_hash ^= zobrist_keys[777+castling];
+                castling &= ~(1 << 2);
+                zobrist_hash ^= zobrist_keys[777+castling];
+                break;
+            case 7:
+                zobrist_hash ^= zobrist_keys[777+castling];
+                castling &= ~(1 << 3);
+                zobrist_hash ^= zobrist_keys[777+castling];
+                break;
+            case 56:
+                zobrist_hash ^= zobrist_keys[777+castling];
+                castling &= ~(1 << 0);
+                zobrist_hash ^= zobrist_keys[777+castling];
+                break;
+            case 63:
+                zobrist_hash ^= zobrist_keys[777+castling];
+                castling &= ~(1 << 1);
+                zobrist_hash ^= zobrist_keys[777+castling];
+                break;
+        }
     }
 
     // -------------------------------
