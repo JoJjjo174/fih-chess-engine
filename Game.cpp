@@ -28,7 +28,7 @@ Game::Game(uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uin
     game_state = UNKNOWN;
 
     initialize_piece_array();
-    initialize_zobrist_hash();
+    zobrist_hash = initialize_zobrist_hash();
 }
 
 Game::Game(uint64_t zobrist_hash, uint64_t white, uint64_t black, uint64_t pawns, uint64_t bishops, uint64_t knights, uint64_t rooks, uint64_t queens, uint64_t kings, bool turn, uint8_t castling, int en_passant, uint16_t hmoves_capture_pawn, uint16_t turn_number) {
@@ -71,7 +71,9 @@ void Game::initialize_piece_array() {
     }
 }
 
-void Game::initialize_zobrist_hash() {
+uint64_t Game::initialize_zobrist_hash() {
+    uint64_t new_zobrist_hash = 0;
+
     for (uint8_t square = 0; square < 64; square++) {
         Piece piece = pieces[square];
         if (piece==EMPTY) {
@@ -81,17 +83,19 @@ void Game::initialize_zobrist_hash() {
 
         int key_index = get_piece_zobrist_index(square, piece, colour);
 
-        zobrist_hash ^= zobrist_keys[key_index];
+        new_zobrist_hash ^= zobrist_keys[key_index];
     }
 
     if (!turn) {
-        zobrist_hash ^= zobrist_keys[768];
+        new_zobrist_hash ^= zobrist_keys[768];
     }
     if (en_passant != -1) {
         int file = en_passant % 8;
-        zobrist_hash ^= zobrist_keys[769+file];
+        new_zobrist_hash ^= zobrist_keys[769+file];
     }
-    zobrist_hash ^= zobrist_keys[777+castling];
+    new_zobrist_hash ^= zobrist_keys[777+castling];
+
+    return new_zobrist_hash;
 }
 
 int Game::get_piece_zobrist_index(uint8_t square, Piece piece, bool colour) const {
@@ -137,7 +141,7 @@ void Game::initialize_zobrist_keys() {
     }
 }
 
-void Game::print_board() {
+void Game::print() {
     for (int rank = 7; rank >= 0; rank--) {
         for (int i = 0; i < 8; i++) {
             std::cout << "+---";
@@ -160,6 +164,9 @@ void Game::print_board() {
         std::cout << file << "   ";
     }
     std::cout << std::endl;
+    std::cout << "Hash:     " << std::hex << zobrist_hash << std::dec << std::endl;
+    std::cout << "New Hash: " << std::hex << initialize_zobrist_hash() << std::dec << std::endl;
+    std::cout << "En Passant: " << en_passant << std::endl;
 }
 
 char Game::get_piece_char(uint8_t square) const {
@@ -211,6 +218,7 @@ void Game::apply_move(const Move move) {
         removePiece(move.to);
     }
 
+    // En passant capturing
     else if ((move.piece == PAWN) && (move.to == en_passant)) {
         capture = true;
 
@@ -283,6 +291,31 @@ void Game::apply_move(const Move move) {
         }
     }
 
+    // Pawn double push
+    if (!capture && (move.piece == PAWN)) {
+        uint64_t double_push_to_rank = turn ?
+            4278190080 : 1095216660480;
+
+        uint64_t double_push_from_rank = turn ?
+            65280 : 71776119061217280;
+
+        if ((from_mask & double_push_from_rank) && (to_mask & double_push_to_rank)) {
+            int old_en_passant_file = en_passant % 8;
+            zobrist_hash ^= zobrist_keys[769+old_en_passant_file];
+
+            en_passant = turn ?
+                move.from + 8 : move.from - 8;
+
+            int new_en_passant_file = en_passant & 8;
+            zobrist_hash ^= zobrist_keys[769+new_en_passant_file];
+        }
+
+    } else if (en_passant != -1) {
+        int en_passant_file = en_passant % 8;
+        zobrist_hash ^= zobrist_keys[769+en_passant_file];
+        en_passant = -1;
+    }
+
     // -------------------------------
 
     if (!turn) {
@@ -290,6 +323,7 @@ void Game::apply_move(const Move move) {
     }
 
     turn = !turn;
+    zobrist_hash ^= zobrist_keys[768];
 
     if ((move.piece != PAWN) && !capture) {
         hmoves_capture_pawn++;
@@ -298,7 +332,6 @@ void Game::apply_move(const Move move) {
     }
 
     game_state = UNKNOWN;
-    zobrist_hash ^= zobrist_keys[768];
 }
 
 Game Game::clone() const {

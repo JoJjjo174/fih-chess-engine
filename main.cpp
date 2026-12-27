@@ -107,7 +107,7 @@ int main() {
         }
 
         else if (arguments[0] == "d") {
-            game.print_board();
+            game.print();
         }
 
         else if (arguments[0] == "hash") {

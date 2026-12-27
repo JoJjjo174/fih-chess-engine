@@ -19,7 +19,8 @@ private:
     uint64_t zobrist_hash;
 
     void initialize_piece_array();
-    void initialize_zobrist_hash();
+
+    uint64_t initialize_zobrist_hash();
     int get_piece_zobrist_index(uint8_t square, Piece piece, bool colour) const;
 
 public:
@@ -70,7 +71,7 @@ public:
 
     char get_piece_char(uint8_t square) const;
     uint64_t get_piece_bitboard(Piece piece) const;
-    void print_board();
+    void print();
     Game clone() const;
     void apply_move(Move move);
     uint64_t get_zobrist_hash();
