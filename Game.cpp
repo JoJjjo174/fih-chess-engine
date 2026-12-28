@@ -141,6 +141,86 @@ void Game::initialize_zobrist_keys() {
     }
 }
 
+std::string Game::get_fen() const {
+    std::string fen_string;
+
+    // Pieces
+    int empty = 0;
+    for (int rank = 7; rank >= 0; rank--) {
+        for (int file = 0; file < 8; file++) {
+            int square_index = rank*8 + file;
+            if (pieces[square_index] == EMPTY) {
+                empty++;
+                continue;
+            }
+
+            if (empty != 0) {
+                fen_string += '0' + empty;
+                empty = 0;
+            }
+            fen_string += get_piece_char(square_index);
+        }
+        if (empty != 0) {
+            fen_string += '0' + empty;
+            empty = 0;
+        }
+
+        if (rank != 0) {
+            fen_string += '/';
+        }
+    }
+
+    fen_string += ' ';
+
+    // Turn
+    fen_string += turn ? 'w' : 'b';
+    fen_string += ' ';
+
+    // Castling
+    if (castling == 0) {
+        fen_string += '-';
+
+    } else {
+        if (castling & (1<<3)) {
+            fen_string += 'K';
+        }
+        if (castling & (1<<2)) {
+            fen_string += 'Q';
+        }
+        if (castling & (1<<1)) {
+            fen_string += 'k';
+        }
+        if (castling & 1) {
+            fen_string += 'q';
+        }
+    }
+
+    fen_string += ' ';
+
+    // En Passant
+    if (en_passant == -1) {
+        fen_string += '-';
+
+    } else {
+        uint8_t en_passant_rank = en_passant / 8;
+        uint8_t en_passant_file = en_passant % 8;
+
+        fen_string += en_passant_file+97;
+        fen_string += '1'+en_passant_rank;
+    }
+
+    fen_string += ' ';
+
+    // Half moves since capture or pawn  move
+    fen_string += std::to_string(hmoves_capture_pawn);
+    fen_string += ' ';
+
+    // Move number
+    fen_string += std::to_string(turn_number);
+
+    return fen_string;
+}
+
 void Game::print() {
     for (int rank = 7; rank >= 0; rank--) {
         for (int i = 0; i < 8; i++) {
@@ -164,6 +244,7 @@ void Game::print() {
         std::cout << file << "   ";
     }
     std::cout << std::endl;
+    std::cout << "Fen: " << get_fen() << std::endl;
     std::cout << "Hash:     " << std::hex << zobrist_hash << std::dec << std::endl;
     std::cout << "New Hash: " << std::hex << initialize_zobrist_hash() << std::dec << std::endl;
     std::cout << "En Passant: " << en_passant << std::endl;
@@ -228,7 +309,7 @@ void Game::apply_move(const Move move) {
         move.piece : (Piece)move.promotion;
     setPiece(move.to, to_piece, turn);
 
-    if (move.piece == KING) {
+    if (capture && (move.piece == KING)) {
         zobrist_hash ^= zobrist_keys[777+castling];
 
         uint8_t castling_bit_offset = turn ? 2 : 0;
@@ -244,6 +325,10 @@ void Game::apply_move(const Move move) {
         uint8_t castling_bit_offset = turn ? 2 : 0;
         bool queenside_castle_right = castling & (1 << castling_bit_offset);
         bool kingside_castle_right = castling & (1 << (castling_bit_offset+1));
+
+        zobrist_hash ^= zobrist_keys[777+castling];
+        castling &= ~(3 << castling_bit_offset); // clear both castling rights for a colour
+        zobrist_hash ^= zobrist_keys[777+castling];
 
         if (queenside_castle_right && move.to == queenside_castle_square) {
             uint64_t rook_from_square = turn ?

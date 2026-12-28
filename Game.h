@@ -48,7 +48,7 @@ public:
         uint8_t castling = 0b1111,
         int en_passant = -1,
         uint16_t hmoves_capture_pawn = 0,
-        uint16_t turn_number = 0
+        uint16_t turn_number = 1
     );
     Game(
         uint64_t zobrist_hash,
@@ -64,10 +64,12 @@ public:
         uint8_t castling = 0b1111,
         int en_passant = -1,
         uint16_t hmoves_capture_pawn = 0,
-        uint16_t turn_number = 0
+        uint16_t turn_number = 1
     );
     static Game parse_fen(std::string fen);
     static void initialize_zobrist_keys();
+
+    std::string get_fen() const;
 
     char get_piece_char(uint8_t square) const;
     uint64_t get_piece_bitboard(Piece piece) const;
