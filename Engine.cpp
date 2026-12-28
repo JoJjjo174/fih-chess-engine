@@ -33,6 +33,9 @@ int Engine::evaluate(Game game) {
         std::popcount(game.get_piece_bitboard(ROOK) & game.black) * 500 +
         std::popcount(game.get_piece_bitboard(QUEEN) & game.black) * 900;
 
+    white += std::popcount(generator.get_pseudo_controlled_squares(game, true));
+    black += std::popcount(generator.get_pseudo_controlled_squares(game, false));
+
     return white - black;
 }
 

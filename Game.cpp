@@ -52,6 +52,14 @@ Game::Game(uint64_t zobrist_hash, uint64_t white, uint64_t black, uint64_t pawns
     initialize_piece_array();
 }
 
+Piece Game::get_piece(uint8_t square) {
+    return pieces[square];
+}
+
+bool Game::get_piece_colour(uint8_t square) {
+    return piece_colours[square];
+}
+
 void Game::initialize_piece_array() {
     for (int i = 0; i < 64; i++) {
         pieces[i] = EMPTY;

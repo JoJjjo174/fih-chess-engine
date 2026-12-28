@@ -80,6 +80,8 @@ public:
 
     void removePiece(uint8_t square);
     void setPiece(uint8_t square, Piece piece, bool colour);
+    Piece get_piece(uint8_t square);
+    bool get_piece_colour(uint8_t square);
 };
 
 

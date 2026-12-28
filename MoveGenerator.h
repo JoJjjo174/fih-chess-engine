@@ -58,6 +58,7 @@ private:
 public:
     MoveGenerator();
     std::vector<Move> generate_moves(Game& game) const;
+    uint64_t get_pseudo_controlled_squares(Game& game, bool colour) const;
 };
 
 

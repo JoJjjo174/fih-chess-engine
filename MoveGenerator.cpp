@@ -604,15 +604,17 @@ uint64_t MoveGenerator::get_pseudo_legal_queen_moves(uint8_t square, uint64_t ow
 }
 
 uint64_t MoveGenerator::get_pseudo_legal_moves(Game game, Piece piece, uint8_t square) const {
-    uint64_t own_pieces = game.turn ?
+    bool colour = game.get_piece_colour(square);
+
+    uint64_t own_pieces = colour ?
             game.white : game.black;
 
-    uint64_t opponent_pieces = game.turn ?
+    uint64_t opponent_pieces = colour ?
         game.black : game.white;
 
     switch (piece) {
         case PAWN:
-            return get_pseudo_legal_pawn_moves(square, own_pieces, opponent_pieces, game.turn, game.en_passant);
+            return get_pseudo_legal_pawn_moves(square, own_pieces, opponent_pieces, colour, game.en_passant);
         case KNIGHT:
             return get_pseudo_legal_knight_moves(square, own_pieces);
         case BISHOP:
@@ -759,6 +761,25 @@ GameState MoveGenerator::get_game_state(bool moves_empty, bool in_check) {
     else {
         return ACTIVE;
     }
+}
+
+uint64_t MoveGenerator::get_pseudo_controlled_squares(Game &game, bool colour) const {
+    uint64_t control = 0;
+
+    uint64_t own_bitboard = colour ? game.white : game.black;
+    for (Piece piece : {KING, PAWN, KNIGHT, BISHOP, ROOK, QUEEN}) {
+        uint64_t piece_bitboard = game.get_piece_bitboard(piece) & own_bitboard;
+
+        while (piece_bitboard != 0) {
+            uint8_t square = std::countr_zero(piece_bitboard);
+
+            control |= get_pseudo_legal_moves(game, piece, square);
+
+            piece_bitboard &= piece_bitboard-1;
+        }
+    }
+
+    return control;
 }
 
 /*
