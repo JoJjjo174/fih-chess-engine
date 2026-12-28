@@ -159,6 +159,8 @@ int Engine::minimax(Game game, int depth, int alpha, int beta, bool maximizing, 
 }
 
 void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, int time_limit) {
+    auto start_time = std::chrono::high_resolution_clock::now();
+
     int alpha = -999999;
     int beta = 999999;
     bool maximizing = game.turn;
@@ -212,7 +214,7 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
 
         if (!interrupt) {
             best_evaluation = current_best_evaluation;
-            print_info(current_depth, maximizing, best_evaluation);
+            print_info(current_depth, maximizing, start_time, best_evaluation);
         } else {
             break;
         }
@@ -221,7 +223,7 @@ void Engine::find_best_move(Game game, int depth, std::atomic<bool>& interrupt, 
     std::cout << "bestmove " << best_evaluation.move.to_uci() << std::endl;// << " ponder " << best_evaluation.moves[1].to_uci() << std::endl;
 }
 
-void Engine::print_info(int depth, bool turn, Evaluation evaluation) const {
+void Engine::print_info(int depth, bool turn, auto start_time, Evaluation evaluation) const {
     bool mate = false;
     if (abs(evaluation.eval) > 100000) {
         mate = true;
@@ -232,5 +234,9 @@ void Engine::print_info(int depth, bool turn, Evaluation evaluation) const {
         }
         evaluation.eval = std::ceil((float)evaluation.eval/(float)2);
     }
-    std::cout << "info depth " << depth << " score " << (mate ? "mate " : "cp ") << (turn ? evaluation.eval : -evaluation.eval) << " pv " << evaluation.move.to_uci() << std::endl;
+
+    auto now = std::chrono::high_resolution_clock::now();
+    long duration = std::chrono::duration_cast<std::chrono::milliseconds>(now-start_time).count();
+
+    std::cout << "info depth " << depth << " score " << (mate ? "mate " : "cp ") << (turn ? evaluation.eval : -evaluation.eval) << " time " << duration << " pv " << evaluation.move.to_uci() << std::endl;
 }
